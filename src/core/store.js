@@ -6,7 +6,7 @@ const BACKUPS_KEY = 'lifesystem.backups.v1';
 const MAX_UNDO = 50;
 const MAX_BACKUPS = 7;
 
-export function createStore(storage = globalThis.localStorage, { now = () => new Date() } = {}) {
+export function createStore(storage = globalThis.localStorage, { now = () => new Date(), afterMutate = null } = {}) {
   let state;
   const undoStack = [];
   const listeners = new Set();
@@ -46,8 +46,11 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
     commit(label, fn) {
       const snapshot = JSON.stringify(state);
       let result;
+      let extra;
       try {
         result = fn(state);
+        // Reglas derivadas (p. ej. bonificación de racha) dentro del mismo cambio atómico
+        if (afterMutate) extra = afterMutate(state, label);
       } catch (e) {
         state = JSON.parse(snapshot);
         throw e;
@@ -55,7 +58,7 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
       undoStack.push({ label, snapshot });
       if (undoStack.length > MAX_UNDO) undoStack.shift();
       persist();
-      notify({ label });
+      notify({ label, extra });
       return result;
     },
 

@@ -4,13 +4,19 @@ import { DIFFICULTIES, xpForDifficulty } from '../core/progression.js';
 import { isRecurring, describeRecurrence } from '../core/recurrence.js';
 import { WEEKDAY_LETTERS, dow, fmtLong } from '../core/dates.js';
 import * as E from '../core/engine.js';
+import { addQuick, updateQuick, deleteQuick, quickFromTask } from '../core/quick.js';
 
 /**
  * Abre el editor. `task` = null para crear.
  * defaults: { date, time, type, categoryId } · occurrence date en defaults.date al editar.
+ * defaults.quick: edita una misión rápida ({} para crear una) en lugar de una misión.
  */
 export function openTaskEditor(ctx, task, defaults = {}) {
+  const quickMode = !!defaults.quick;
+  const quick = quickMode && defaults.quick.id ? defaults.quick : null;
+  if (quickMode) task = null;
   const isNew = !task;
+  let alsoQuick = false;
   const state = ctx.store.get();
   const occDate = defaults.date || ctx.today;
   const d = task
@@ -18,14 +24,16 @@ export function openTaskEditor(ctx, task, defaults = {}) {
     : {
         title: '', description: '', notes: '', type: defaults.type || 'daily', categoryId: defaults.categoryId || null,
         difficulty: 'normal', priority: 'medium', xp: 0, xpManual: false, date: occDate, time: defaults.time || null,
-        duration: null, due: null, recurrence: { type: 'none', interval: 1, days: [], until: null }, subtasks: [],
+        duration: null, due: null, recurrence: { type: 'none', interval: 1, days: [], until: null }, subtasks: [], goalId: defaults.goalId || null,
       };
+  if (quick) Object.assign(d, JSON.parse(JSON.stringify(quick)), { subtasks: quick.subtasks.map((title) => ({ id: uid(), title })) });
+  if (quickMode) { d.xp = d.xp || 0; d.description = d.description || ''; d.notes = d.notes || ''; }
   d.recurrence = { type: 'none', interval: 1, days: [], until: null, ...d.recurrence };
   const table = state.settings.progression.difficultyXp;
   const autoXp = () => xpForDifficulty(d.difficulty, table);
 
   openSheet({
-    title: isNew ? 'Nueva misión' : 'Editar misión',
+    title: quickMode ? (quick ? 'Editar misión rápida' : 'Nueva misión rápida') : isNew ? 'Nueva misión' : 'Editar misión',
     className: 'sheet-tall',
     render(body, sheet) {
       const errorsBox = h('div', { class: 'form-errors', role: 'alert' });
@@ -147,23 +155,40 @@ export function openTaskEditor(ctx, task, defaults = {}) {
           field('Dificultad', diffSelect),
           field('Prioridad', h('select', { class: 'input', onChange: (e) => (d.priority = e.target.value) }, PRIORITIES.map((p) => h('option', { value: p.id, selected: p.id === d.priority ? true : null }, p.label))))),
         xpRow,
-        h('div', { class: 'grid-2' },
+        goalField(),
+        quickMode ? h('div', { class: 'field-hint quick-hint' }, icon('bolt', 14), 'Una misión rápida es una plantilla: añádela a cualquier día con un toque desde la Agenda.') : null,
+        quickMode ? field('Hora (opcional)', h('input', { class: 'input', type: 'time', value: d.time || '', onInput: (e) => (d.time = e.target.value || null) })) : null,
+        quickMode ? null : h('div', { class: 'grid-2' },
           field('Fecha', h('input', { class: 'input', type: 'date', value: d.date, required: true, onInput: (e) => (d.date = e.target.value) })),
           field('Hora (opcional)', h('input', { class: 'input', type: 'time', value: d.time || '', onInput: (e) => (d.time = e.target.value || null) }))),
         h('div', { class: 'grid-2' },
           field('Duración (min)', h('input', { class: 'input', type: 'number', inputmode: 'numeric', min: '1', max: '1440', placeholder: '—', value: d.duration ? String(d.duration) : '', onInput: (e) => (d.duration = e.target.value === '' ? null : Number(e.target.value)) })),
-          field('Fecha límite', h('input', { class: 'input', type: 'date', value: d.due || '', onInput: (e) => (d.due = e.target.value || null) }))),
-        field('Repetición', recBox, !isNew && isRecurring(task) ? 'Los cambios se aplican a toda la serie. La XP ya ganada se conserva.' : null),
+          quickMode ? h('div') : field('Fecha límite', h('input', { class: 'input', type: 'date', value: d.due || '', onInput: (e) => (d.due = e.target.value || null) }))),
+        quickMode ? null : field('Repetición', recBox, !isNew && isRecurring(task) ? 'Los cambios se aplican a toda la serie. La XP ya ganada se conserva.' : null),
         field('Subtareas', h('div', null, subList, h('div', { class: 'sub-add' }, subInput, h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: addSub }, 'Añadir')))),
-        field('Descripción', h('textarea', { class: 'input', rows: '2', maxlength: '2000', placeholder: 'Qué hay que conseguir', onInput: (e) => (d.description = e.target.value) }, d.description)),
+        quickMode ? null : field('Descripción', h('textarea', { class: 'input', rows: '2', maxlength: '2000', placeholder: 'Qué hay que conseguir', onInput: (e) => (d.description = e.target.value) }, d.description)),
         field('Notas', h('textarea', { class: 'input', rows: '3', maxlength: '5000', placeholder: 'Notas, enlaces, ideas…', onInput: (e) => (d.notes = e.target.value) }, d.notes)),
+        isNew && !quickMode ? h('label', { class: 'switch-label switch-row' }, h('span', null, icon('bolt', 15), ' Guardar también como misión rápida'),
+          h('input', { type: 'checkbox', class: 'switch', onChange: (e) => (alsoQuick = e.target.checked) })) : null,
         h('div', { class: 'form-actions' },
-          h('button', { class: 'btn btn-primary btn-block btn-lg', onClick: save }, isNew ? 'Crear misión' : 'Guardar cambios'),
+          h('button', { class: 'btn btn-primary btn-block btn-lg', onClick: save }, quickMode ? (quick ? 'Guardar cambios' : 'Crear misión rápida') : isNew ? 'Crear misión' : 'Guardar cambios'),
+          quick && h('div', { class: 'form-actions-row' },
+            h('button', { class: 'btn btn-ghost btn-danger-text', onClick: removeQuick }, icon('trash', 16), 'Eliminar misión rápida')),
           !isNew && h('div', { class: 'form-actions-row' },
             h('button', { class: 'btn btn-ghost', onClick: duplicate }, icon('copy', 16), 'Duplicar'),
+            h('button', { class: 'btn btn-ghost', onClick: saveAsQuick }, icon('bolt', 16), 'Hacer rápida'),
             h('button', { class: 'btn btn-ghost btn-danger-text', onClick: remove }, icon('trash', 16), 'Eliminar')))));
 
       if (isNew) setTimeout(() => titleInput.focus(), 320);
+
+      function goalField() {
+        if (quickMode) return null;
+        const goals = (state.goals || []).filter((g) => g.status === 'active' || g.status === 'paused' || g.id === d.goalId);
+        if (!goals.length) return null;
+        return field('Objetivo asociado', h('select', { class: 'input', onChange: (e) => (d.goalId = e.target.value || null) },
+          h('option', { value: '' }, 'Ninguno'),
+          goals.map((g) => h('option', { value: g.id, selected: g.id === d.goalId ? true : null }, g.name))));
+      }
 
       function collect() {
         const r = d.recurrence;
@@ -186,7 +211,15 @@ export function openTaskEditor(ctx, task, defaults = {}) {
       function save() {
         const input = collect();
         try {
-          if (isNew) ctx.store.commit('Crear misión', (s) => E.addTask(s, input));
+          if (quickMode) {
+            if (quick) ctx.store.commit('Editar misión rápida', (s) => updateQuick(s, quick.id, quickFromTask(input)));
+            else ctx.store.commit('Crear misión rápida', (s) => addQuick(s, quickFromTask(input)));
+            haptic('success');
+            sheet.close();
+            ctx.notify(quick ? 'Misión rápida guardada' : 'Misión rápida creada', true);
+            return;
+          }
+          if (isNew) ctx.store.commit('Crear misión', (s) => { const t = E.addTask(s, input); if (alsoQuick) addQuick(s, quickFromTask(t)); return t; });
           else ctx.store.commit('Editar misión', (s) => E.updateTask(s, task.id, input));
         } catch (e) {
           showErrors(e.errors || [e.message]);
@@ -195,6 +228,21 @@ export function openTaskEditor(ctx, task, defaults = {}) {
         haptic('success');
         sheet.close();
         ctx.notify(isNew ? 'Misión creada' : 'Cambios guardados', true);
+      }
+
+      function saveAsQuick() {
+        try { ctx.store.commit('Crear misión rápida', (s) => addQuick(s, quickFromTask(task))); }
+        catch (e) { showErrors(e.errors || [e.message]); return; }
+        haptic('success');
+        ctx.notify(`«${task.title}» guardada como misión rápida`, true);
+      }
+
+      async function removeQuick() {
+        const ok = await choose({ title: 'Eliminar misión rápida', message: 'Las misiones ya añadidas a tu agenda no se borran.', options: [{ id: 'ok', label: 'Eliminar', danger: true }] });
+        if (!ok) return;
+        ctx.store.commit('Eliminar misión rápida', (s) => deleteQuick(s, quick.id));
+        sheet.close();
+        ctx.notify('Misión rápida eliminada', true);
       }
 
       function duplicate() {

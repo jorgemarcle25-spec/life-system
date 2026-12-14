@@ -64,7 +64,8 @@ sw.js                   Funcionamiento sin conexión
 ## Fases
 
 - [x] **Fase 1:** arquitectura, almacenamiento, agenda (día por lista y por horas, semana, mes, filtros, arrastrar, duplicar misiones y semanas, plantillas, recurrencias, subtareas, notas, prioridades, atrasadas en modo manual o automático), misiones de 6 tipos, XP, niveles, rangos, Gold acumulado, atributos por categoría con radial, estadísticas reales y exportación/importación en JSON y CSV.
-- [ ] **Fase 2:** objetivos (por tareas, cuantificables, por tiempo, manuales y por etapas), hábitos con constancia tolerante, estadísticas ampliadas y resúmenes.
+- [x] **Fase 2:** objetivos (por tareas, cuantificables, por tiempo, manuales y por etapas) con hitos e historial, hábitos con calendario, descansos y rachas tolerantes, resúmenes automáticos semanales/mensuales/anuales e historial por atributo.
+- [x] **Extra:** misiones rápidas (plantillas que se añaden a un día con un toque desde la Agenda o Inicio) y racha de días perfectos: completar todas las misiones del día varios días seguidos da XP extra creciente (+10 XP por día de racha, tope 150 al día, hitos a los 7, 14, 30, 60, 100 y 365 días). Importes configurables en Perfil → Progresión.
 - [ ] **Fase 3:** logros por rarezas, Boss Battles con barra de resistencia y tienda de recompensas con Gold.
 - [ ] **Fase 4:** diario, revisión semanal, notificaciones, bloqueo con passkey y recordatorios.
 - [ ] **Fase 5:** asistente de IA opcional (siempre pide autorización antes de cambiar nada), optimización y pruebas.

@@ -3,13 +3,20 @@ import { rankBadge, xpBar, taskRow, card, emptyState } from '../components.js';
 import { fmtLong, fmtWeekdayShort, fmtShort, addDays, diffDays } from '../../core/dates.js';
 import { isRecurring } from '../../core/recurrence.js';
 import * as E from '../../core/engine.js';
+import { streakInfo } from '../../core/streaks.js';
+import { habitsForDay } from '../../core/habits.js';
+import { goalProgress } from '../../core/goals.js';
+import { streakCard } from '../streakCard.js';
+import { quickStrip } from '../quickSheets.js';
+import { habitRow, openHabitEditor } from '../habitSheets.js';
+import { openGoalDetail } from '../goalSheets.js';
 
 const RANK_TITLES = { E: 'Cazador novato', D: 'Cazador en ascenso', C: 'Cazador experimentado', B: 'Cazador de élite', A: 'Cazador veterano', S: 'Cazador de rango S', SS: 'Monarca en ciernes', SSS: 'Monarca', LEGEND: 'Leyenda viviente' };
 
 export function homeView(ctx) {
   const { state, today } = ctx;
   const p = E.playerSummary(state);
-  const st = E.streak(state, today);
+  const st = streakInfo(state, today);
   const items = E.itemsOn(state, today);
   const overdue = E.overdueItems(state, today);
   const doneToday = items.filter((i) => i.done).length;
@@ -36,7 +43,7 @@ export function homeView(ctx) {
       h('span', { class: 'muted' }, `${fmtNum(p.needed - p.into)} XP para el nivel ${p.level + 1}`),
       h('span', { class: 'muted' }, `Total ${fmtNum(p.total)} XP`)),
     h('div', { class: 'stat-pills' },
-      h('div', { class: 'stat-pill' }, icon('flame', 16, 'c-flame'), h('b', null, String(st.current)), h('span', null, st.current === 1 ? 'día de racha' : 'días de racha')),
+      h('div', { class: 'stat-pill' }, icon('flame', 16, 'c-flame'), h('b', null, String(st.current)), h('span', null, st.current === 1 ? 'día perfecto' : 'días perfectos')),
       h('div', { class: 'stat-pill' }, icon('coin', 16, 'c-gold'), h('b', null, fmtNum(p.gold)), h('span', null, 'Gold')),
       h('div', { class: 'stat-pill' }, icon('check', 16, 'c-accent'), h('b', null, `${doneToday}/${items.length}`), h('span', null, 'hoy'))));
 
@@ -48,7 +55,27 @@ export function homeView(ctx) {
       h('button', { class: 'btn btn-ghost btn-sm', onClick: () => ctx.actions.rolloverAll() }, 'Mover a hoy')) : null,
     items.length
       ? h('div', { class: 'task-list' }, items.map((it) => taskRow(ctx, it)))
-      : emptyState({ iconName: 'sword', title: 'Sin misiones para hoy', text: 'Define tu primera misión y empieza a ganar experiencia.', action: { label: 'Nueva misión', fn: () => ctx.actions.openEditor(null, { date: today }) } }));
+      : emptyState({ iconName: 'sword', title: 'Sin misiones para hoy', text: 'Define tu primera misión o añade una rápida.', action: { label: 'Nueva misión', fn: () => ctx.actions.openEditor(null, { date: today }) } }),
+    quickStrip(ctx, today));
+
+  // ── Hábitos de hoy ──
+  const habits = habitsForDay(state, today, today);
+  const habitsCard = habits.length ? card('Hábitos de hoy',
+    h('span', { class: 'card-sub' }, `${habits.filter((x) => x.done).length}/${habits.length}`),
+    h('div', { class: 'task-list' }, habits.map((it) => habitRow(ctx, it, { showStats: true })))) : null;
+
+  // ── Objetivos en curso ──
+  const goals = (state.goals || []).filter((g) => g.status === 'active')
+    .sort((a, b) => (a.targetDate || '9999').localeCompare(b.targetDate || '9999')).slice(0, 3);
+  const goalsCard = goals.length ? card('Objetivos en curso', h('button', { class: 'link-btn', onClick: () => { ctx.ui.board.section = 'goals'; ctx.go('goals'); } }, 'Ver todos', icon('chevronR', 14)),
+    h('div', { class: 'goal-mini-list' }, goals.map((g) => {
+      const pr = goalProgress(state, g);
+      const left = g.targetDate ? diffDays(g.targetDate, today) : null;
+      return h('button', { class: 'goal-mini', onClick: () => openGoalDetail(ctx, g.id) },
+        h('div', { class: 'goal-mini-top' }, h('span', { class: 'goal-mini-name' }, g.name), h('b', null, `${Math.round(pr.pct * 100)}%`)),
+        xpBar(pr.pct, { height: 5, tone: 'attr', label: g.name }),
+        h('div', { class: 'muted small' }, pr.label, left != null ? ` · ${left < 0 ? 'fecha superada' : left === 0 ? 'vence hoy' : `quedan ${left} d`}` : ''));
+    }))) : null;
 
   // ── Progreso semanal ──
   const maxDay = Math.max(1, ...week.map((d) => d.scheduled));
@@ -106,5 +133,5 @@ export function homeView(ctx) {
         h('span', { class: 'recent-xp' }, `+${fmtNum(c.xp)}`));
     }))) : null;
 
-  return h('div', { class: 'view view-home' }, hero, todayCard, weekCard, upcomingCard, attrCard, recentCard);
+  return h('div', { class: 'view view-home' }, hero, todayCard, streakCard(ctx), habitsCard, goalsCard, weekCard, upcomingCard, attrCard, recentCard);
 }

@@ -2,7 +2,10 @@ import { createStore } from './core/store.js';
 import { today as todayISO } from './core/dates.js';
 import * as E from './core/engine.js';
 import { h, icon, toast, haptic, setHaptics, closeTopSheet, hasOpenSheet, fmtNum } from './ui/dom.js';
-import { setAnimations, xpFloat, celebrate } from './ui/fx.js';
+import { setAnimations, xpFloat, celebrate, systemWindow } from './ui/fx.js';
+import { toggleHabit } from './core/habits.js';
+import { syncStreaks } from './core/streaks.js';
+import { useQuick, quickUsedOn } from './core/quick.js';
 import { enableDrag } from './ui/components.js';
 import { openTaskEditor } from './ui/taskEditor.js';
 import { homeView } from './ui/views/home.js';
@@ -20,7 +23,7 @@ const TABS = [
 ];
 
 const UI_KEY = 'lifesystem.ui.v1';
-const store = createStore();
+const store = createStore(undefined, { afterMutate: (s) => syncStreaks(s, todayISO()) });
 const app = document.getElementById('app');
 
 // Estado de interfaz (no forma parte de los datos del jugador)
@@ -28,7 +31,7 @@ const savedUI = (() => { try { return JSON.parse(localStorage.getItem(UI_KEY) ||
 const ui = {
   tab: TABS.some((t) => t.id === savedUI.tab) ? savedUI.tab : 'home',
   agenda: { mode: 'day', layout: 'list', filters: {}, ...(savedUI.agenda || {}), date: todayISO() },
-  board: { status: 'pending', ...(savedUI.board || {}) },
+  board: { status: 'pending', section: 'goals', goalFilter: 'active', ...(savedUI.board || {}) },
   progress: { period: 'week', ...(savedUI.progress || {}) },
 };
 const saveUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: ui.tab, agenda: { mode: ui.agenda.mode, layout: ui.agenda.layout, filters: ui.agenda.filters }, board: ui.board, progress: ui.progress })); } catch {} };
@@ -86,6 +89,30 @@ const actions = {
     }
   },
   openEditor(task, defaults) { openTaskEditor(ctx, task, defaults); },
+  toggleHabit(habitId, date, anchorEl) {
+    const key = `habit:${habitId}@${date}`;
+    if (toggleLock.has(key)) return;
+    toggleLock.add(key);
+    setTimeout(() => toggleLock.delete(key), 450);
+    let result;
+    try { result = store.commit('Registrar hábito', (s) => toggleHabit(s, habitId, date)); }
+    catch (e) { toast(e.message, { tone: 'error' }); haptic('error'); return; }
+    if (!result.changed) return;
+    if (result.done) {
+      haptic('success');
+      xpFloat(anchorEl, result.xpDelta, result.goldDelta);
+      toast(`+${fmtNum(result.xpDelta)} XP · hábito registrado`, { action: { label: 'Deshacer', fn: () => actions.undo() }, timeout: 3000, tone: 'xp' });
+      celebrate(result);
+    } else {
+      haptic();
+      toast(`Registro eliminado · ${fmtNum(result.xpDelta)} XP`, { action: { label: 'Deshacer', fn: () => actions.undo() }, timeout: 3000 });
+    }
+  },
+  celebrateGoal(goal, result) {
+    if (!result || !result.changed) return;
+    systemWindow({ kicker: 'OBJETIVO CONSEGUIDO', title: goal.name, big: `+${fmtNum(result.xpDelta)} XP`, subtitle: goal.motivation ? `«${goal.motivation.slice(0, 120)}»` : 'Has cumplido lo que te propusiste.', tone: 'rank' });
+    celebrate({ ...result, done: true });
+  },
   move(taskId, from, to) {
     try {
       store.commit('Mover misión', (s) => E.moveTask(s, taskId, from, to));
@@ -96,6 +123,21 @@ const actions = {
   rolloverAll() {
     const n = store.commit('Mover atrasadas', (s) => E.rolloverOverdue(s, currentDay));
     ctx.notify(`${n} ${n === 1 ? 'misión movida' : 'misiones movidas'} a hoy`, true);
+  },
+  /** Añade una misión rápida al día indicado. */
+  quickAdd(quickId, date, force = false) {
+    const st = store.get();
+    const q = st.quickMissions.find((x) => x.id === quickId);
+    if (!q) return;
+    if (!force && quickUsedOn(st, date)[quickId]) {
+      toast(`«${q.title}» ya está en este día`, { action: { label: 'Añadir otra', fn: () => actions.quickAdd(quickId, date, true) } });
+      return;
+    }
+    try {
+      store.commit('Añadir misión rápida', (s) => useQuick(s, quickId, date));
+      haptic('success');
+      ctx.notify(`«${q.title}» añadida${date === currentDay ? ' a hoy' : ''}`, true);
+    } catch (e) { toast(e.message, { tone: 'error' }); haptic('error'); }
   },
   undo() {
     const label = store.undo();
@@ -138,7 +180,28 @@ function applySettings() {
   setAnimations(s.animations);
 }
 
-store.subscribe(() => { applySettings(); render(); });
+store.subscribe((_, meta) => {
+  applySettings();
+  render();
+  if (meta && meta.extra) announceStreak(meta.extra);
+});
+
+/** Aviso cuando un cambio premia (o retira) un día perfecto. */
+function announceStreak(r) {
+  const won = r.awarded.filter((a) => a.date === currentDay || r.awarded.length === 1);
+  if (won.length) {
+    const a = won[won.length - 1];
+    const milestone = [7, 14, 30, 60, 100, 365].includes(a.run);
+    setTimeout(() => {
+      if (milestone) systemWindow({ kicker: 'RACHA PERFECTA', title: `${a.run} días seguidos`, big: `+${fmtNum(a.xp)} XP`, subtitle: 'Has completado todas tus misiones cada día. El sistema lo reconoce.', tone: 'rank' });
+      toast(`🔥 Día perfecto · racha de ${a.run} días · +${fmtNum(a.xp)} XP extra`, { tone: 'xp', timeout: 3500 });
+      celebrate({ ...r, done: true });
+    }, 650);
+  } else if (r.revoked.some((x) => x.date === currentDay)) {
+    const x = r.revoked.find((y) => y.date === currentDay);
+    setTimeout(() => toast(`Bonificación de racha retirada · −${fmtNum(x.xp)} XP`), 650);
+  }
+}
 
 /** Cambio de día con la app abierta o al volver a ella. */
 function checkDayChange() {

@@ -48,6 +48,39 @@ export function categorySummaries(state) {
 // ───────────── Completar / revertir ─────────────
 
 /**
+ * Cambio atómico en el registro de experiencia (misiones, hábitos y objetivos).
+ * `entry` = null elimina la entrada. Devuelve el resultado para las celebraciones.
+ */
+export function ledgerChange(state, key, entry, categoryId) {
+  const wasDone = !!state.completions[key];
+  const before = playerSummary(state);
+  if (!!entry === wasDone) return { changed: false, done: wasDone, xpDelta: 0, before, after: before };
+  const catBefore = categoryId ? categorySummaries(state).find((c) => c.id === categoryId) : null;
+  let xpDelta;
+  if (entry) {
+    state.completions[key] = { ...entry, key };
+    xpDelta = entry.xp || 0;
+  } else {
+    xpDelta = -(state.completions[key].xp || 0);
+    delete state.completions[key];
+  }
+  const after = playerSummary(state);
+  const catAfter = categoryId ? categorySummaries(state).find((c) => c.id === categoryId) : null;
+  return {
+    changed: true,
+    done: !!entry,
+    xpDelta,
+    goldDelta: after.goldTotal - before.goldTotal,
+    before,
+    after,
+    leveledUp: after.level > before.level,
+    rankUp: after.rank.id !== before.rank.id && after.level > before.level,
+    category: catAfter,
+    categoryLeveledUp: !!(catBefore && catAfter && catAfter.level > catBefore.level),
+  };
+}
+
+/**
  * Marca o desmarca una ocurrencia. Idempotente por clave: es imposible
  * sumar dos veces la XP de la misma ocurrencia.
  * `force`: true = completar, false = desmarcar, undefined = alternar.
@@ -59,43 +92,19 @@ export function setComplete(state, taskId, date, force, now = new Date()) {
   const key = occKey(task, date);
   const wasDone = !!state.completions[key];
   const target = force === undefined ? !wasDone : !!force;
-  const before = playerSummary(state);
-  const catBefore = task.categoryId ? categorySummaries(state).find((c) => c.id === task.categoryId) : null;
-  if (target === wasDone) return { changed: false, done: wasDone, xpDelta: 0, before, after: before };
-
-  let xpDelta;
-  if (target) {
-    state.completions[key] = {
-      key,
-      taskId: task.id,
-      title: task.title,
-      date: isRecurring(task) ? date : task.date,
-      day: toISO(now),
-      at: now.toISOString(),
-      xp: task.xp,
-      categoryId: task.categoryId,
-      minutes: task.duration || 0,
-      type: task.type,
-    };
-    xpDelta = task.xp;
-  } else {
-    xpDelta = -(state.completions[key].xp || 0);
-    delete state.completions[key];
-  }
-  const after = playerSummary(state);
-  const catAfter = task.categoryId ? categorySummaries(state).find((c) => c.id === task.categoryId) : null;
-  return {
-    changed: true,
-    done: target,
-    xpDelta,
-    goldDelta: after.goldTotal - before.goldTotal,
-    before,
-    after,
-    leveledUp: after.level > before.level,
-    rankUp: after.rank.id !== before.rank.id && after.level > before.level,
-    category: catAfter,
-    categoryLeveledUp: !!(catBefore && catAfter && catAfter.level > catBefore.level),
-  };
+  const entry = target ? {
+    taskId: task.id,
+    goalId: task.goalId || null,
+    title: task.title,
+    date: isRecurring(task) ? date : task.date,
+    day: toISO(now),
+    at: now.toISOString(),
+    xp: task.xp,
+    categoryId: task.categoryId,
+    minutes: task.duration || 0,
+    type: task.type,
+  } : null;
+  return ledgerChange(state, key, entry, task.categoryId);
 }
 
 export function toggleSubtask(state, taskId, date, subId) {
@@ -141,7 +150,7 @@ export function updateTask(state, id, patch) {
     const c = state.completions[id];
     if (c && !isRec) {
       // Misión puntual completada y editada: su recompensa sigue a la definición.
-      Object.assign(c, { xp: t.xp, categoryId: t.categoryId, title: t.title, minutes: t.duration || 0, type: t.type, date: t.date });
+      Object.assign(c, { xp: t.xp, categoryId: t.categoryId, goalId: t.goalId || null, title: t.title, minutes: t.duration || 0, type: t.type, date: t.date });
     } else if (c && isRec) {
       // Pasa a recurrente: el completado se asigna a la ocurrencia de su fecha.
       const nk = `${id}@${c.date}`;

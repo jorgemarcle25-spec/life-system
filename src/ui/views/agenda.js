@@ -1,3 +1,4 @@
+import { quickStrip } from '../quickSheets.js';
 import { h, icon, openSheet, chipGroup, field, choose, confirmDialog, haptic, fmtNum } from '../dom.js';
 import { taskRow, emptyState } from '../components.js';
 import { fmtLong, fmtMonth, fmtShort, fmtWeekdayShort, addDays, addMonths, startOfWeek, monthGrid, minutesOf, WEEKDAY_LETTERS, fromISO } from '../../core/dates.js';
@@ -72,9 +73,10 @@ function dayView(ctx) {
     h('div', { class: 'section-label' }, h('span', null, `Atrasadas · ${overdue.length}`), h('button', { class: 'link-btn', onClick: () => ctx.actions.rolloverAll() }, 'Mover todas a hoy')),
     h('div', { class: 'task-list' }, overdue.map((it) => taskRow(ctx, it, { showDate: true, onMoveToday: () => ctx.actions.move(it.task.id, it.date, ctx.today) })))) : null;
 
-  if (ui.layout === 'hours') return h('div', { class: 'day-view' }, summary, overdueBlock, hoursView(ctx, items));
+  const quick = quickStrip(ctx, ui.date);
+  if (ui.layout === 'hours') return h('div', { class: 'day-view' }, summary, quick, overdueBlock, hoursView(ctx, items));
 
-  return h('div', { class: 'day-view' }, summary, overdueBlock,
+  return h('div', { class: 'day-view' }, summary, quick, overdueBlock,
     items.length
       ? h('div', { class: 'task-list', dataset: { dropDate: ui.date } }, items.map((it) => taskRow(ctx, it)))
       : emptyState({ iconName: 'calendar', title: Object.values(ui.filters).some(Boolean) ? 'Ninguna misión coincide con los filtros' : 'Día libre', text: 'Añade misiones a este día o arrastra alguna desde la vista semanal.', action: { label: 'Nueva misión', fn: () => ctx.actions.openEditor(null, { date: ui.date }) } }));

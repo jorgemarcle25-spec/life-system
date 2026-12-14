@@ -1,6 +1,6 @@
 // Esquema de datos, valores por defecto, migración y validación de importaciones.
 import { DEFAULT_PROGRESSION, DIFFICULTIES } from './progression.js';
-import { isValidISO, isValidTime } from './dates.js';
+import { isValidISO, isValidTime, toISO } from './dates.js';
 
 export const SCHEMA_VERSION = 1;
 
@@ -64,7 +64,12 @@ export function emptyState(now = new Date()) {
     // Subtareas marcadas por ocurrencia: clave de ocurrencia → [ids]
     subDone: {},
     templates: [],
+    goals: [],
+    habits: [],
+    quickMissions: [],
     goldSpent: 0,
+    // Desde cuándo cuentan las rachas de días perfectos
+    streakSince: toISO(now),
   };
 }
 
@@ -86,7 +91,11 @@ export function migrate(raw) {
   s.completions = raw.completions && typeof raw.completions === 'object' ? raw.completions : {};
   s.subDone = raw.subDone && typeof raw.subDone === 'object' ? raw.subDone : {};
   s.templates = Array.isArray(raw.templates) ? raw.templates : [];
+  s.goals = Array.isArray(raw.goals) ? raw.goals : [];
+  s.habits = Array.isArray(raw.habits) ? raw.habits : [];
   s.goldSpent = Number(raw.goldSpent) || 0;
+  s.quickMissions = Array.isArray(raw.quickMissions) ? raw.quickMissions : [];
+  s.streakSince = typeof raw.streakSince === 'string' ? raw.streakSince : base.streakSince;
   s.version = SCHEMA_VERSION;
   return s;
 }
@@ -112,6 +121,8 @@ export function normalizeTask(t) {
     subtasks: Array.isArray(t.subtasks) ? t.subtasks.filter((x) => x && x.title).map((x) => ({ id: x.id || uid(), title: String(x.title) })) : [],
     createdAt: t.createdAt || new Date().toISOString(),
     rolledFrom: t.rolledFrom || null,
+    goalId: t.goalId || null,
+    quickId: t.quickId || null,
   };
 }
 
@@ -130,6 +141,7 @@ export function validateTask(t, state) {
   if (!MISSION_TYPES.some((d) => d.id === t.type)) e.push('Tipo de misión no válido.');
   if (!PRIORITIES.some((d) => d.id === t.priority)) e.push('Prioridad no válida.');
   if (t.categoryId && state && !state.categories.some((c) => c.id === t.categoryId)) e.push('La categoría no existe.');
+  if (t.goalId && state && !(state.goals || []).some((g) => g.id === t.goalId)) e.push('El objetivo asociado no existe.');
   const r = t.recurrence;
   if (r && r.type !== 'none') {
     if (!RECURRENCE_TYPES.some((x) => x.id === r.type)) e.push('Repetición no válida.');

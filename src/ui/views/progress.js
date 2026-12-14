@@ -1,4 +1,4 @@
-import { h, icon, fmtNum, download } from '../dom.js';
+import { h, icon, fmtNum, download, openSheet, haptic } from '../dom.js';
 import { card, emptyState, xpBar, rankBadge } from '../components.js';
 import { segmented } from './agenda.js';
 import { barChart, lineChart, radarChart, heatmap, hBars } from '../charts.js';
@@ -6,6 +6,11 @@ import { addDays, rangeDays, fmtShort, startOfWeek, fromISO, fmtDuration, addMon
 import { levelInfo } from '../../core/progression.js';
 import { MISSION_TYPES } from '../../core/model.js';
 import * as E from '../../core/engine.js';
+import { periodSummary, summaryLines, periodRange, categoryHistory } from '../../core/stats.js';
+import { streakInfo } from '../../core/streaks.js';
+import { habitConsistency } from '../../core/habits.js';
+import { goalsCompletedInRange } from '../../core/goals.js';
+import { fmtLong, fmtMonth } from '../../core/dates.js';
 
 const PERIODS = [
   { id: 'week', label: '7 días', days: 7 },
@@ -45,14 +50,18 @@ export function progressView(ctx) {
   const xpPrev = inPrev.reduce((a, c) => a + c.xp, 0);
   const minutes = inRange.reduce((a, c) => a + (c.minutes || 0), 0);
   const rate = E.completionRate(state, from, to, today);
-  const st = E.streak(state, today);
+  const st = streakInfo(state, today);
+  const hab = habitConsistency(state, from, to, today);
+  const goalsDone = goalsCompletedInRange(state, from, to);
   const delta = xpPrev ? Math.round(((xp - xpPrev) / xpPrev) * 100) : null;
 
   const kpis = h('div', { class: 'kpis' },
     kpi('XP ganada', fmtNum(xp), delta == null ? (xp ? 'Sin datos previos' : '') : `${delta >= 0 ? '+' : ''}${delta}% vs periodo anterior`, delta != null && delta < 0 ? 'down' : 'up'),
     kpi('Completadas', fmtNum(inRange.length), `${fmtNum(inPrev.length)} en el periodo anterior`),
     kpi('Cumplimiento', rate.rate == null ? '—' : `${Math.round(rate.rate * 100)}%`, `${rate.done} de ${rate.scheduled} programadas`),
-    kpi('Tiempo dedicado', minutes ? fmtDuration(minutes) : '—', `Racha: ${st.current} d · mejor ${st.best} d`));
+    kpi('Tiempo dedicado', minutes ? fmtDuration(minutes) : '—', `${fmtNum(inRange.filter((c) => c.taskId).length)} misiones`),
+    kpi('Racha perfecta', `${st.current} d`, `Mejor: ${st.best} d`),
+    kpi('Hábitos', hab.rate == null ? '—' : `${Math.round(hab.rate * 100)}%`, goalsDone ? `${goalsDone} ${goalsDone === 1 ? 'objetivo conseguido' : 'objetivos conseguidos'}` : 'constancia del periodo'));
 
   // XP por día (o por mes en la vista anual)
   let xpChart;
@@ -89,7 +98,7 @@ export function progressView(ctx) {
   const radar = radarChart(cats.map((c) => ({ label: c.name, icon: c.icon, value: c.level, color: c.color, tip: `${c.name}: nivel ${c.level} · ${fmtNum(c.xp)} XP` })));
   const catList = h('div', { class: 'attr-list' }, cats.map((c) => {
     const b = breakdown[c.id] || { xp: 0, count: 0, minutes: 0 };
-    return h('div', { class: 'attr-row', style: { '--c': c.color } },
+    return h('button', { class: 'attr-row attr-row-btn', style: { '--c': c.color }, 'aria-label': `Ver historial de ${c.name}`, onClick: () => openCategoryDetail(ctx, c.id) },
       h('div', { class: 'attr-icon', style: { '--c': c.color } }, c.icon),
       h('div', { class: 'attr-main' },
         h('div', { class: 'attr-top' }, h('span', { class: 'attr-name' }, c.name), h('span', { class: 'attr-lv' }, `Nv. ${c.level}`)),
@@ -110,10 +119,10 @@ export function progressView(ctx) {
   const heatStart = startOfWeek(addDays(today, -7 * 25), 1);
   const heatDays = rangeDays(heatStart, addDays(startOfWeek(today, 1), 6));
 
-  return h('div', { class: 'view view-progress' }, header, seg, kpis,
+  return h('div', { class: 'view view-progress' }, header, seg, summaryCard(ctx), kpis,
     card('Experiencia', h('span', { class: 'card-sub' }, period.id === 'year' ? 'por mes' : 'por día'), xpChart),
     card('Evolución del nivel', h('span', { class: 'card-sub' }, `Nivel ${p.level}`), lineChart(levelPoints)),
-    card('Atributos', null, radar, catList),
+    card('Atributos', h('span', { class: 'card-sub' }, 'toca uno para ver su historial'), radar, catList),
     timeRows.length ? card('Tiempo dedicado por área', null, hBars(timeRows)) : null,
     typeRows.length ? card('Distribución de misiones', null, hBars(typeRows)) : null,
     card('Actividad', h('span', { class: 'card-sub' }, '26 semanas'), heatmap(heatDays, E.activityByDay(state), { fmt: (d) => fmtShort(d) })),
@@ -127,4 +136,54 @@ function kpi(label, value, sub, tone = '') {
 function levelCard(p) {
   return card(null, null, h('div', { class: 'level-card' }, rankBadge(p.rank.id, 'md'),
     h('div', { class: 'level-card-main' }, h('div', null, h('b', null, `Nivel ${p.level}`), h('span', { class: 'muted' }, ` · ${fmtNum(p.total)} XP`)), xpBar(p.progress, { height: 6 }))));
+}
+
+/** Resumen automático de la semana, el mes o el año naturales, con navegación. */
+function summaryCard(ctx) {
+  const { state, today } = ctx;
+  const ui = ctx.ui.progress;
+  const kind = ui.period === 'month' ? 'month' : ui.period === 'year' ? 'year' : 'week';
+  const anchor = ui.anchor && ui.anchorKind === kind ? ui.anchor : today;
+  const sum = periodSummary(state, kind, anchor, today);
+  const lines = summaryLines(sum, state);
+  const shift = (dir) => {
+    const next = kind === 'week' ? addDays(sum.from, 7 * dir) : kind === 'month' ? addMonths(sum.from, dir) : addMonths(sum.from, 12 * dir);
+    if (next > today) return;
+    haptic();
+    ctx.setUI('progress', { anchor: next, anchorKind: kind });
+  };
+  const isCurrent = sum.to >= today;
+  const title = kind === 'week' ? `Semana del ${fmtShort(sum.from)}` : kind === 'month' ? fmtMonth(sum.from) : `Año ${sum.from.slice(0, 4)}`;
+  return card('Resumen', h('div', { class: 'summary-nav' },
+      h('button', { class: 'icon-btn', 'aria-label': 'Periodo anterior', onClick: () => shift(-1) }, icon('chevronL', 18)),
+      h('span', { class: 'summary-period' }, title),
+      h('button', { class: 'icon-btn', 'aria-label': 'Periodo siguiente', disabled: isCurrent ? true : null, onClick: () => shift(1) }, icon('chevronR', 18))),
+    h('ul', { class: 'summary-lines' }, lines.map((l) => h('li', null, l))),
+    isCurrent && !sum.isEmpty ? h('div', { class: 'muted small' }, 'Periodo en curso: el resumen se actualiza a medida que avanzas.') : null);
+}
+
+function openCategoryDetail(ctx, catId) {
+  const hist = categoryHistory(ctx.state, catId, ctx.today);
+  const c = hist.summary;
+  if (!c) return;
+  openSheet({
+    title: `${c.icon} ${c.name}`,
+    render(body) {
+      body.append(h('div', { class: 'form' },
+        h('div', { class: 'cat-hero', style: { '--c': c.color } },
+          h('div', null, h('small', { class: 'muted' }, 'NIVEL'), h('b', { class: 'num cat-hero-lv' }, String(c.level))),
+          h('div', { class: 'cat-hero-main' }, xpBar(c.progress, { height: 8, tone: 'attr', label: c.name }), h('div', { class: 'muted small' }, `${fmtNum(c.into)} / ${fmtNum(c.needed)} XP · total ${fmtNum(c.xp)} XP`))),
+        h('div', { class: 'kpis' },
+          kpi('Registros', fmtNum(hist.total)),
+          kpi('Tiempo', hist.minutes ? fmtDuration(hist.minutes) : '—')),
+        h('div', { class: 'section-label' }, 'XP acumulada · 12 semanas'),
+        lineChart(hist.series.map((w) => ({ label: fmtShort(w.week), value: w.cumulative, tip: `Semana del ${fmtShort(w.week)}: +${fmtNum(w.xp)} XP (${w.count}) · total ${fmtNum(w.cumulative)}` }))),
+        h('div', { class: 'section-label' }, 'Últimos registros'),
+        hist.recent.length ? h('div', { class: 'recent' }, hist.recent.map((e) => h('div', { class: 'recent-row' },
+          h('span', { class: 'recent-icon' }, c.icon),
+          h('span', { class: 'recent-title' }, e.title),
+          h('span', { class: 'muted small' }, fmtShort(e.day)),
+          h('span', { class: 'recent-xp' }, `+${fmtNum(e.xp)}`)))) : h('p', { class: 'muted' }, 'Aún no hay registros en este atributo.')));
+    },
+  });
 }
