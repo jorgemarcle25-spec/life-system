@@ -1,0 +1,70 @@
+# LIFE SYSTEM
+
+Tu vida como un RPG de desarrollo personal. Es una PWA instalable en el iPhone: funciona sin conexión, guarda los datos solo en el dispositivo, no usa cuentas ni dependencias externas y no tiene publicidad.
+
+## Por qué PWA y no Swift
+
+El entorno donde se ha construido es Linux, sin Xcode ni compilador de iOS. Como contemplaba el encargo, se ha optado por una PWA. Limitaciones frente a una app nativa:
+
+| Función | PWA en iOS |
+|---|---|
+| Widgets de pantalla de inicio / bloqueo | ❌ No disponibles para PWA |
+| Face ID | ⚠️ Solo mediante WebAuthn (passkey local); previsto para la fase 4 |
+| Notificaciones locales programadas | ⚠️ iOS 16.4+ con la app instalada; sin programación en segundo plano fiable |
+| Atajos de iOS / modo concentración | ❌ No integrables directamente |
+| Calendario de Apple (EventKit) | ⚠️ Solo exportando o importando `.ics` |
+| Vibración háptica | ⚠️ iOS 18+ (técnica `<input switch>`) |
+| Datos | Locales (localStorage). iOS puede borrarlos si la app no se usa en semanas: exporta copias |
+
+El núcleo (`src/core`) no depende del DOM. Si más adelante quieres la versión nativa en Swift/SwiftUI, su lógica y sus pruebas sirven como especificación exacta para portarla.
+
+## Ejecutar
+
+```bash
+npm test
+```
+
+```bash
+npm start
+```
+
+Abre `http://localhost:8080`. Para instalarla en el iPhone hay que servirla por **HTTPS**, por ejemplo con GitHub Pages: abre la URL en Safari, pulsa Compartir y elige «Añadir a pantalla de inicio».
+
+## Arquitectura
+
+```
+src/
+  core/                 Lógica pura, sin DOM y con pruebas
+    dates.js            Fechas locales YYYY-MM-DD (seguras ante cambios de hora)
+    recurrence.js       Repeticiones: diaria, laborables, semanal, mensual, intervalo, hasta, excepciones
+    progression.js      Fórmula de niveles, rangos, Gold y validación de ajustes
+    model.js            Esquema, valores por defecto, migración y validación de misiones e importaciones
+    engine.js           Completar/revertir, CRUD, mover, atrasadas, plantillas, categorías, estadísticas, CSV
+    store.js            Guardado automático, deshacer (50 pasos), commits atómicos, copias de seguridad
+  ui/
+    dom.js              Helper h(), iconos, hojas inferiores, diálogos, avisos, vibración háptica
+    fx.js               XP flotante y ventanas de «SISTEMA» (nivel, rango, atributo)
+    components.js       Fila de misión, barra de XP, insignia de rango, arrastrar entre días
+    charts.js           Gráficos SVG propios: barras, línea, radial, calendario de actividad
+    taskEditor.js       Crear y editar misiones con validación
+    views/              Inicio · Agenda · Objetivos · Progreso · Perfil
+  app.js                Navegación, acciones, cambio de día y arranque
+sw.js                   Funcionamiento sin conexión
+```
+
+### Garantías del sistema de experiencia
+
+- **Fuente única de verdad:** la XP no se guarda como contador. Se calcula sumando el registro `completions`, cuya clave es la ocurrencia (`id` en misiones puntuales, `id@fecha` en recurrentes). Por eso una misma ocurrencia nunca puede sumar dos veces.
+- Desmarcar una misión elimina su entrada y revierte la XP exacta. La interfaz bloquea además las dobles pulsaciones.
+- Si editas una misión puntual ya completada, su XP se sincroniza con el cambio, sin duplicarse. En las recurrentes, las ocurrencias pasadas conservan la XP que ganaron.
+- Eliminar una misión o una categoría conserva la XP ya ganada. Las misiones incumplidas nunca restan.
+- Cada cambio es atómico: si falla una validación, no se guarda nada. Todo se puede deshacer, también con Cmd/Ctrl+Z.
+- El Gold se calcula como `floor(XP total / 10)` menos lo gastado, así que los restos se acumulan.
+
+## Fases
+
+- [x] **Fase 1:** arquitectura, almacenamiento, agenda (día por lista y por horas, semana, mes, filtros, arrastrar, duplicar misiones y semanas, plantillas, recurrencias, subtareas, notas, prioridades, atrasadas en modo manual o automático), misiones de 6 tipos, XP, niveles, rangos, Gold acumulado, atributos por categoría con radial, estadísticas reales y exportación/importación en JSON y CSV.
+- [ ] **Fase 2:** objetivos (por tareas, cuantificables, por tiempo, manuales y por etapas), hábitos con constancia tolerante, estadísticas ampliadas y resúmenes.
+- [ ] **Fase 3:** logros por rarezas, Boss Battles con barra de resistencia y tienda de recompensas con Gold.
+- [ ] **Fase 4:** diario, revisión semanal, notificaciones, bloqueo con passkey y recordatorios.
+- [ ] **Fase 5:** asistente de IA opcional (siempre pide autorización antes de cambiar nada), optimización y pruebas.

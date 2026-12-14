@@ -1,0 +1,32 @@
+// Service worker: funcionamiento sin conexión (cache-first con actualización en segundo plano).
+const CACHE = 'life-system-v1';
+const ASSETS = [
+  './', './index.html', './styles.css', './manifest.webmanifest',
+  './icons/icon.svg', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png',
+  './src/app.js',
+  './src/core/dates.js', './src/core/recurrence.js', './src/core/progression.js', './src/core/model.js', './src/core/engine.js', './src/core/store.js',
+  './src/ui/dom.js', './src/ui/fx.js', './src/ui/components.js', './src/ui/charts.js', './src/ui/taskEditor.js',
+  './src/ui/views/home.js', './src/ui/views/agenda.js', './src/ui/views/goals.js', './src/ui/views/progress.js', './src/ui/views/profile.js',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  e.respondWith(
+    caches.match(req, { ignoreSearch: true }).then((cached) => {
+      const network = fetch(req).then((res) => {
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+        return res;
+      }).catch(() => cached || caches.match('./index.html'));
+      return cached || network;
+    }),
+  );
+});

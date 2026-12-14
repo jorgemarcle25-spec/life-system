@@ -1,0 +1,120 @@
+// Almacén con guardado automático, historial para deshacer y copias de seguridad locales.
+import { emptyState, migrate } from './model.js';
+
+const KEY = 'lifesystem.state.v1';
+const BACKUPS_KEY = 'lifesystem.backups.v1';
+const MAX_UNDO = 50;
+const MAX_BACKUPS = 7;
+
+export function createStore(storage = globalThis.localStorage, { now = () => new Date() } = {}) {
+  let state;
+  const undoStack = [];
+  const listeners = new Set();
+  let lastError = null;
+
+  try {
+    const raw = storage.getItem(KEY);
+    state = raw ? migrate(JSON.parse(raw)) : emptyState(now());
+  } catch (e) {
+    // Datos dañados: no se sobrescriben; se conservan aparte para poder recuperarlos.
+    try { storage.setItem(KEY + '.corrupt.' + Date.now(), storage.getItem(KEY)); } catch {}
+    state = emptyState(now());
+    lastError = 'No se pudieron leer los datos guardados. Se ha creado una copia del archivo dañado.';
+  }
+
+  function persist() {
+    try {
+      storage.setItem(KEY, JSON.stringify(state));
+      return true;
+    } catch (e) {
+      lastError = 'No se pudo guardar: el almacenamiento del dispositivo está lleno.';
+      return false;
+    }
+  }
+
+  const notify = (meta) => listeners.forEach((fn) => fn(state, meta));
+
+  return {
+    get: () => state,
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    takeError() { const e = lastError; lastError = null; return e; },
+
+    /**
+     * Ejecuta una mutación de forma atómica: si `fn` lanza un error, el estado
+     * se restaura y no se guarda nada. Cada commit puede deshacerse.
+     */
+    commit(label, fn) {
+      const snapshot = JSON.stringify(state);
+      let result;
+      try {
+        result = fn(state);
+      } catch (e) {
+        state = JSON.parse(snapshot);
+        throw e;
+      }
+      undoStack.push({ label, snapshot });
+      if (undoStack.length > MAX_UNDO) undoStack.shift();
+      persist();
+      notify({ label });
+      return result;
+    },
+
+    canUndo: () => undoStack.length > 0,
+    undoLabel: () => (undoStack.length ? undoStack[undoStack.length - 1].label : null),
+    undo() {
+      const entry = undoStack.pop();
+      if (!entry) return null;
+      state = JSON.parse(entry.snapshot);
+      persist();
+      notify({ label: 'undo', undone: entry.label });
+      return entry.label;
+    },
+
+    /** Sustituye todo el estado (importación / restauración / borrado). */
+    replace(next, label = 'replace') {
+      undoStack.push({ label, snapshot: JSON.stringify(state) });
+      state = migrate(next);
+      persist();
+      notify({ label });
+    },
+
+    reset() {
+      this.replace(emptyState(now()), 'reset');
+    },
+
+    // ── Copias de seguridad locales ──
+    listBackups() {
+      try { return JSON.parse(storage.getItem(BACKUPS_KEY) || '[]'); } catch { return []; }
+    },
+    createBackup(reason = 'manual') {
+      const list = this.listBackups();
+      list.unshift({ id: String(now().getTime()), at: now().toISOString(), reason, data: JSON.stringify(state) });
+      while (list.length > MAX_BACKUPS) list.pop();
+      try { storage.setItem(BACKUPS_KEY, JSON.stringify(list)); return true; } catch {
+        // Si no cabe, conserva sólo la más reciente.
+        try { storage.setItem(BACKUPS_KEY, JSON.stringify(list.slice(0, 1))); return true; } catch { return false; }
+      }
+    },
+    /** Copia automática una vez al día como máximo. */
+    autoBackup() {
+      const last = this.listBackups().find((b) => b.reason === 'auto');
+      if (!last || now() - new Date(last.at) > 20 * 3600 * 1000) this.createBackup('auto');
+    },
+    restoreBackup(id) {
+      const b = this.listBackups().find((x) => x.id === id);
+      if (!b) throw new Error('La copia no existe.');
+      this.replace(JSON.parse(b.data), 'restore');
+    },
+    deleteBackups() { storage.removeItem(BACKUPS_KEY); },
+  };
+}
+
+/** Almacenamiento en memoria (para pruebas). */
+export function memoryStorage() {
+  const m = new Map();
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+  };
+}
