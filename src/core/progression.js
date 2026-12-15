@@ -36,6 +36,9 @@ export const DEFAULT_PROGRESSION = {
   // Racha de días perfectos: XP extra por día seguido y tope diario
   streakPerDay: 10,
   streakMax: 150,
+  // Diario y revisión semanal
+  journalXp: 15,
+  reviewXp: 100,
   difficultyXp: { ...DEFAULT_DIFFICULTY_XP },
   ranks: DEFAULT_RANKS.map((r) => ({ ...r })),
 };
@@ -86,6 +89,8 @@ export function validateProgression(p) {
   if (!(Number.isInteger(p.xpPerGold) && p.xpPerGold >= 1)) errors.push('La conversión a Gold debe ser un entero ≥ 1.');
   if (!(Number.isInteger(p.streakPerDay) && p.streakPerDay >= 0 && p.streakPerDay <= 10000)) errors.push('La XP por día de racha debe ser un entero entre 0 y 10.000.');
   if (!(Number.isInteger(p.streakMax) && p.streakMax >= 0 && p.streakMax <= 100000)) errors.push('El tope diario de racha debe ser un entero entre 0 y 100.000.');
+  if (!(Number.isInteger(p.journalXp) && p.journalXp >= 0 && p.journalXp <= 10000)) errors.push('La XP del diario debe ser un entero entre 0 y 10.000.');
+  if (!(Number.isInteger(p.reviewXp) && p.reviewXp >= 0 && p.reviewXp <= 10000)) errors.push('La XP de la revisión semanal debe ser un entero entre 0 y 10.000.');
   for (const d of DIFFICULTIES) {
     const v = p.difficultyXp[d.id];
     if (!(Number.isInteger(v) && v >= 0 && v <= 100000)) errors.push(`XP inválida para «${d.label}».`);

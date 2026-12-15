@@ -214,7 +214,6 @@ export function openGoalDetail(ctx, goalId) {
               if (g.status !== 'paused' && !done) opts.push({ id: 'paused', label: 'Poner en pausa' });
               if (g.status !== 'abandoned') opts.push({ id: 'abandoned', label: 'Abandonar' });
               if (!done && !(ctx.state.bosses || []).some((b) => b.goalId === g.id && b.status === 'active')) opts.push({ id: 'boss', label: '🐉 Convertir en Boss Battle' });
-              opts.push({ id: 'delete', label: 'Eliminar objetivo', danger: true });
               const c = await choose({ title: g.name, options: opts });
               if (!c) return;
               if (c === 'boss') {
@@ -224,14 +223,9 @@ export function openGoalDetail(ctx, goalId) {
                 ctx.notify('¡Ha aparecido un Boss! Búscalo en Objetivos → Bosses', true);
                 return;
               }
-              if (c === 'delete') {
-                if (!(await confirmDialog({ title: 'Eliminar objetivo', message: 'Sus misiones quedarán sin vincular. La experiencia conseguida se conserva.', confirmLabel: 'Eliminar', danger: true }))) return;
-                ctx.store.commit('Eliminar objetivo', (s) => G.deleteGoal(s, g.id));
-                ctx.notify('Objetivo eliminado', true);
-                return;
-              }
               ctx.store.commit('Estado del objetivo', (s) => G.setGoalStatus(s, g.id, c));
-            } }, 'Estado…')));
+            } }, 'Estado…'),
+            h('button', { class: 'btn btn-ghost btn-danger-text', onClick: () => removeGoal(ctx, g) }, icon('trash', 16), 'Eliminar')));
 
         const scroll = sheet.body.scrollTop;
         body.replaceChildren(h('div', { class: 'form' }, head, update, ms, missions, history, g.description ? h('section', { class: 'card' }, h('h3', { class: 'card-title' }, 'Descripción'), h('p', { class: 'pre' }, g.description)) : null, actions));
@@ -243,3 +237,22 @@ export function openGoalDetail(ctx, goalId) {
 }
 
 export const goalsEmpty = (ctx) => emptyState({ iconName: 'target', title: 'Define tu primer objetivo', text: 'Objetivos a corto, medio y largo plazo con hitos, misiones y una recompensa al conseguirlos.', action: { label: 'Nuevo objetivo', fn: () => openGoalEditor(ctx, null) } });
+
+/** Eliminar un objetivo; si ya estaba conseguido, se elige qué hacer con su XP. */
+export async function removeGoal(ctx, g) {
+  const earned = ctx.state.completions[G.goalKey(g.id)];
+  let keepXp = true;
+  if (earned) {
+    const c = await choose({ title: `Eliminar «${g.name}»`, message: `Este objetivo ya te dio ${fmtNum(earned.xp)} XP. Sus misiones quedarán sin vincular. Puedes deshacerlo.`, options: [
+      { id: 'keep', label: 'Eliminar y conservar la XP', danger: true },
+      { id: 'drop', label: `Eliminar y retirar ${fmtNum(earned.xp)} XP`, danger: true },
+    ] });
+    if (!c) return;
+    keepXp = c === 'keep';
+  } else {
+    const ok = await choose({ title: `Eliminar «${g.name}»`, message: 'Sus misiones quedarán sin vincular. Puedes deshacerlo.', options: [{ id: 'ok', label: 'Eliminar objetivo', danger: true }] });
+    if (!ok) return;
+  }
+  ctx.store.commit('Eliminar objetivo', (s) => G.deleteGoal(s, g.id, { keepXp }));
+  ctx.notify('Objetivo eliminado', true);
+}

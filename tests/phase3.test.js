@@ -115,3 +115,16 @@ test('Logros: estadísticas de niveles, rachas y Bosses', () => {
   const ids = syncAchievements(s, T).map((a) => a.id);
   assert.ok(ids.includes('monarch') && ids.includes('boss_1') && ids.includes('boss_mission'));
 });
+
+test('Eliminar un objetivo conseguido: conservar o retirar su XP', () => {
+  const s = emptyState();
+  const a = G.addGoal(s, { name: 'A', startDate: T, tracking: 'manual', xp: 300 });
+  const b = G.addGoal(s, { name: 'B', startDate: T, tracking: 'manual', xp: 200 });
+  G.completeGoal(s, a.id); G.completeGoal(s, b.id);
+  assert.equal(E.totalXp(s), 500);
+  G.deleteGoal(s, a.id);
+  assert.equal(E.totalXp(s), 500);
+  G.deleteGoal(s, b.id, { keepXp: false });
+  assert.equal(E.totalXp(s), 300);
+  assert.equal(s.goals.length, 0);
+});

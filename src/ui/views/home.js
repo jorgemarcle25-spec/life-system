@@ -14,6 +14,41 @@ import { openShop } from '../shopSheets.js';
 import { bossCard } from '../bossSheets.js';
 import { bossStatus } from '../../core/bosses.js';
 import { ACHIEVEMENTS } from '../../core/achievements.js';
+import { journalCard } from '../journalSheets.js';
+import { reviewCard, focusCard } from '../reviewFlow.js';
+import { openGlance } from '../glance.js';
+
+const SYSTEM_MESSAGES = [
+  'Misiones diarias disponibles. La recompensa espera a quien actúa.',
+  'Cada pequeño paso cuenta como experiencia.',
+  'El nivel no se regala: se entrena.',
+  'Un día perfecto empieza por la primera misión.',
+  'Constancia detectada. El Sistema toma nota.',
+  'Tus atributos crecen con cada decisión.',
+  'Hoy es un buen día para subir de nivel.',
+  'Los grandes Bosses caen golpe a golpe.',
+  'No compites con nadie. Sólo con quien eras ayer.',
+  'Descansar también es parte del entrenamiento.',
+  'La disciplina es la habilidad que desbloquea las demás.',
+  'Termina lo que empiezas. La XP te está esperando.',
+  'Un fallo no rompe tu camino. Rendirse, sí.',
+  'Elige una misión difícil y hazla primero.',
+  'Tu yo del futuro te agradecerá esta misión.',
+  'Rango actual registrado. Siguiente rango: en progreso.',
+  'Pequeñas victorias, todos los días.',
+  'El Sistema no exige perfección, exige volver.',
+];
+const greeting = () => { const hr = new Date().getHours(); return hr < 6 ? 'Buenas noches' : hr < 13 ? 'Buenos días' : hr < 21 ? 'Buenas tardes' : 'Buenas noches'; };
+let typedFor = null;
+function typewriter(el, text) {
+  if (typedFor === text || document.documentElement.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = text; return; }
+  typedFor = text;
+  let i = 0;
+  el.textContent = '';
+  el.classList.add('typing');
+  const tick = () => { el.textContent = text.slice(0, ++i); if (i < text.length) setTimeout(tick, 22); else el.classList.remove('typing'); };
+  setTimeout(tick, 450);
+}
 
 const RANK_TITLES = { E: 'Cazador novato', D: 'Cazador en ascenso', C: 'Cazador experimentado', B: 'Cazador de élite', A: 'Cazador veterano', S: 'Cazador de rango S', SS: 'Monarca en ciernes', SSS: 'Monarca', LEGEND: 'Leyenda viviente' };
 
@@ -30,12 +65,21 @@ export function homeView(ctx) {
   const weekDone = week.reduce((a, d) => a + d.done, 0);
   const cats = E.categorySummaries(state);
 
+  // ── Saludo y mensaje del Sistema ──
+  const msg = SYSTEM_MESSAGES[[...today].reduce((a, c) => a + c.charCodeAt(0), 0) % SYSTEM_MESSAGES.length];
+  const msgText = h('span', { class: 'sys-msg-text' });
+  typewriter(msgText, msg);
+  const top = h('header', { class: 'home-top' },
+    h('div', null, h('div', { class: 'home-greet' }, greeting()), h('div', { class: 'home-date' }, fmtLong(today))),
+    h('button', { class: 'icon-btn glance-btn', 'aria-label': 'Vista rápida', onClick: () => openGlance(ctx) }, icon('widget', 22)));
+  const sysMsg = h('div', { class: 'sys-msg' }, h('span', { class: 'sys-msg-tag' }, 'SISTEMA'), msgText);
+
   // ── Cabecera del jugador ──
   const hero = h('section', { class: `hero rank-tone-${p.rank.id}` },
     h('div', { class: 'hero-inner-bg' }),
     h('div', { class: 'hero-top' },
       h('div', null,
-        h('div', { class: 'kicker' }, h('span', { class: 'sys-dot' }), fmtLong(today)),
+        h('div', { class: 'kicker' }, h('span', { class: 'sys-dot' }), 'JUGADOR'),
         h('h1', { class: 'hero-name' }, state.player.name),
         h('div', { class: 'hero-title' }, RANK_TITLES[p.rank.id] || `Rango ${p.rank.id}`)),
       h('button', { class: 'hero-rank', onClick: () => ctx.go('profile'), 'aria-label': `Rango ${p.rank.id}, ver perfil` }, rankBadge(p.rank.id, 'lg'))),
@@ -145,5 +189,5 @@ export function homeView(ctx) {
         h('span', { class: 'recent-xp' }, `+${fmtNum(c.xp)}`));
     }))) : null;
 
-  return h('div', { class: 'view view-home' }, hero, todayCard, streakCard(ctx), bossBlock, habitsCard, goalsCard, weekCard, upcomingCard, attrCard, recentCard);
+  return h('div', { class: 'view view-home' }, top, sysMsg, hero, reviewCard(ctx), todayCard, focusCard(ctx), streakCard(ctx), bossBlock, habitsCard, journalCard(ctx), goalsCard, weekCard, upcomingCard, attrCard, recentCard);
 }

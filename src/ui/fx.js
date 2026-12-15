@@ -123,3 +123,20 @@ export function bossHit(boss, st, dmg) {
   });
   setTimeout(() => { el.classList.remove('in'); el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 3200);
 }
+
+/** Animación de contador numérico. */
+export function countUp(el, to, { from = 0, duration = 1100, format = (n) => fmtNum(n), delay = 0 } = {}) {
+  if (!el) return;
+  if (reduced()) { el.textContent = format(to); return; }
+  el.textContent = format(from);
+  setTimeout(() => {
+    const t0 = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / duration);
+      const e = 1 - Math.pow(1 - k, 3);
+      el.textContent = format(from + (to - from) * e);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }, delay);
+}

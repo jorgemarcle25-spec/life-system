@@ -9,6 +9,10 @@ import { syncAchievements } from './core/achievements.js';
 import { findBoss, bossStatus, defeatBoss, reviveBoss } from './core/bosses.js';
 import { buyReward } from './core/shop.js';
 import { useQuick, quickUsedOn } from './core/quick.js';
+import { startReminders, updateBadge } from './ui/reminders.js';
+import { guard, watchRelock } from './ui/lock.js';
+import { openJournalEditor } from './ui/journalSheets.js';
+import { openGlance } from './ui/glance.js';
 import { enableDrag } from './ui/components.js';
 import { openTaskEditor } from './ui/taskEditor.js';
 import { homeView } from './ui/views/home.js';
@@ -183,6 +187,12 @@ const actions = {
       ctx.notify(`«${q.title}» añadida${date === currentDay ? ' a hoy' : ''}`, true);
     } catch (e) { toast(e.message, { tone: 'error' }); haptic('error'); }
   },
+  /** Recompensa de XP fuera del flujo de misiones (diario, revisión...). */
+  reward(message, result, { quiet = false } = {}) {
+    haptic('success');
+    toast(message, { action: { label: 'Deshacer', fn: () => actions.undo() }, timeout: 5000, tone: 'xp' });
+    if (!quiet) celebrate({ ...result, done: true });
+  },
   undo() {
     const label = store.undo();
     if (label) { haptic(); toast(`Deshecho: ${label}`); }
@@ -214,6 +224,7 @@ function render(tabChanged = false) {
     main.scrollTop = keep;
     fab.hidden = !(ui.tab === 'home' || ui.tab === 'agenda');
     renderTabbar();
+    updateBadge(ctx);
     document.documentElement.dataset.rank = E.playerSummary(store.get()).rank.id;
     const rc = getComputedStyle(document.querySelector('.hero') || document.documentElement).getPropertyValue('--rc');
     if (rc) document.documentElement.style.setProperty('--rank-c', rc.trim());
@@ -298,6 +309,20 @@ enableDrag(main, (taskId, from, to) => actions.move(taskId, from, to));
 applySettings();
 startOfDay();
 render(true);
+startReminders(ctx);
+watchRelock();
+// Pantalla de bloqueo (si está activada) y accesos directos del icono (?go=...)
+guard().then(() => {
+  const go = new URLSearchParams(location.search).get('go');
+  if (!go) return;
+  history.replaceState(null, '', location.pathname);
+  setTimeout(() => {
+    if (go === 'new') actions.openEditor(null, { date: currentDay });
+    else if (go === 'journal') openJournalEditor(ctx, currentDay);
+    else if (go === 'glance') openGlance(ctx);
+    else if (TABS.some((t) => t.id === go)) ctx.go(go);
+  }, 250);
+});
 const err = store.takeError();
 if (err) toast(err, { tone: 'error', timeout: 8000 });
 

@@ -134,8 +134,11 @@ export function updateGoal(state, id, patch) {
 }
 
 /** Elimina el objetivo; sus misiones quedan sin vincular y la XP conseguida se conserva. */
-export function deleteGoal(state, id) {
+/** Elimina el objetivo. `keepXp: false` retira también la recompensa ya ganada. */
+export function deleteGoal(state, id, { keepXp = true } = {}) {
+  if (!keepXp && state.completions[goalKey(id)]) ledgerChange(state, goalKey(id), null);
   state.goals = state.goals.filter((g) => g.id !== id);
+  for (const b of state.bosses || []) if (b.goalId === id) b.goalId = null;
   for (const t of state.tasks) if (t.goalId === id) t.goalId = null;
 }
 

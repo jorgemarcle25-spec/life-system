@@ -46,6 +46,8 @@ export const DEFAULT_SETTINGS = {
   rollover: 'manual', // 'manual' | 'auto'
   haptics: true,
   animations: true,
+  // Recordatorios locales (sólo con la app abierta o en segundo plano reciente)
+  reminders: { enabled: false, before: 10, dailyTime: '21:30', journal: true, review: true, badge: true },
   progression: DEFAULT_PROGRESSION,
 };
 
@@ -72,6 +74,10 @@ export function emptyState(now = new Date()) {
     purchases: [],
     // Logros desbloqueados: id → { at, day, gold }
     achievements: {},
+    // Diario: fecha → entrada
+    journal: {},
+    // Revisiones semanales: inicio de semana → revisión
+    reviews: {},
     goldSpent: 0,
     // Desde cuándo cuentan las rachas de días perfectos
     streakSince: toISO(now),
@@ -103,6 +109,9 @@ export function migrate(raw) {
   s.bosses = Array.isArray(raw.bosses) ? raw.bosses : [];
   s.rewards = Array.isArray(raw.rewards) ? raw.rewards : [];
   s.purchases = Array.isArray(raw.purchases) ? raw.purchases : [];
+  s.journal = raw.journal && typeof raw.journal === 'object' && !Array.isArray(raw.journal) ? raw.journal : {};
+  s.reviews = raw.reviews && typeof raw.reviews === 'object' && !Array.isArray(raw.reviews) ? raw.reviews : {};
+  s.settings.reminders = { ...base.settings.reminders, ...((raw.settings && raw.settings.reminders) || {}) };
   s.achievements = raw.achievements && typeof raw.achievements === 'object' && !Array.isArray(raw.achievements) ? raw.achievements : {};
   s.streakSince = typeof raw.streakSince === 'string' ? raw.streakSince : base.streakSince;
   s.version = SCHEMA_VERSION;

@@ -25,6 +25,8 @@ export const ACHIEVEMENTS = [
   A('level_5', 'common', '✨', 'Despertar', 'Alcanza el nivel 5.', 'level', 5),
   A('streak_3', 'common', '🔥', 'Chispa', 'Consigue una racha perfecta de 3 días.', 'bestStreak', 3),
   A('quick_5', 'common', '⚡', 'Rutina en marcha', 'Usa misiones rápidas 5 veces.', 'quickUses', 5),
+  A('first_journal', 'common', '📓', 'Querido diario', 'Escribe tu primera entrada en el diario.', 'journalDays', 1),
+  A('first_review', 'common', '🧾', 'Balance', 'Haz tu primera revisión semanal.', 'reviews', 1),
   A('first_reward', 'common', '🎁', 'Te lo has ganado', 'Compra tu primera recompensa en la tienda.', 'purchases', 1),
   // Raro
   A('missions_50', 'rare', '🛡️', 'Cazador', 'Completa 50 misiones.', 'missions', 50),
@@ -36,6 +38,7 @@ export const ACHIEVEMENTS = [
   A('hours_10', 'rare', '⏳', 'Diez horas', 'Dedica 10 horas registradas a tus misiones.', 'minutes', 600),
   A('all_round', 'rare', '🧩', 'Polivalente', 'Gana experiencia en 5 atributos distintos.', 'categoriesUsed', 5),
   A('day_500', 'rare', '📈', 'Gran día', 'Gana 500 XP en un solo día.', 'bestDayXp', 500),
+  A('journal_30', 'rare', '📖', 'Cronista', 'Escribe el diario 30 días.', 'journalDays', 30),
   A('early_bird', 'rare', '🌅', 'Madrugador', 'Completa una misión antes de las 7:00.', 'earlyBird', 1, true),
   A('night_owl', 'rare', '🦉', 'Búho nocturno', 'Completa una misión después de las 23:00.', 'nightOwl', 1, true),
   // Épico
@@ -48,6 +51,8 @@ export const ACHIEVEMENTS = [
   A('attr_10', 'epic', '💠', 'Especialista', 'Lleva un atributo al nivel 10.', 'maxCatLevel', 10),
   A('hours_100', 'epic', '⌛', 'Cien horas', 'Dedica 100 horas registradas.', 'minutes', 6000),
   A('xp_10k', 'epic', '💎', '10.000 XP', 'Acumula 10.000 XP.', 'xp', 10000),
+  A('reviews_12', 'epic', '🗓️', 'Trimestre consciente', 'Haz 12 revisiones semanales.', 'reviews', 12),
+  A('grade_s', 'epic', '🏵️', 'Semana S', 'Consigue una nota S en una revisión semanal.', 'gradeS', 1),
   A('day_2000', 'epic', '🌋', 'Día legendario', 'Gana 2.000 XP en un solo día.', 'bestDayXp', 2000, true),
   // Legendario
   A('missions_1000', 'legendary', '👑', 'Mil batallas', 'Completa 1.000 misiones.', 'missions', 1000),
@@ -94,6 +99,9 @@ export function achievementStats(state, today) {
     bestStreak: streakInfo(state, today).best,
     bestHabit: Math.max(0, ...(state.habits || []).map((h) => habitStats(state, h, today).best)),
     goalsCreated: (state.goals || []).length,
+    journalDays: Object.keys(state.journal || {}).length,
+    reviews: Object.keys(state.reviews || {}).length,
+    gradeS: Object.values(state.reviews || {}).filter((r) => r.grade === 'S').length,
     quickUses: (state.quickMissions || []).reduce((a, q) => a + (q.uses || 0), 0),
     purchases: (state.purchases || []).length,
     bossesDefeated: defeated.length,

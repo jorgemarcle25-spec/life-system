@@ -1,4 +1,10 @@
 import { openShop } from '../shopSheets.js';
+import { openJournal } from '../journalSheets.js';
+import { openReviewHistory } from '../reviewFlow.js';
+import { openReminderSettings } from '../reminders.js';
+import { openLockSettings, getLock } from '../lock.js';
+import { openGlance } from '../glance.js';
+import { journalStats } from '../../core/journal.js';
 import { ACHIEVEMENTS } from '../../core/achievements.js';
 import { h, icon, fmtNum, openSheet, field, confirmDialog, choose, haptic, download, pickFile } from '../dom.js';
 import { card, rankBadge, xpBar } from '../components.js';
@@ -44,6 +50,19 @@ export function profileView(ctx) {
     row('trophy', 'Logros', `${Object.keys(state.achievements || {}).length} de ${ACHIEVEMENTS.length} desbloqueados`, () => { ctx.ui.progress.view = 'achievements'; ctx.go('progress'); }),
     row('sword', 'Boss Battles', `${(state.bosses || []).filter((b) => b.status === 'active').length} activos · ${(state.bosses || []).filter((b) => b.status === 'defeated').length} derrotados`, () => { ctx.ui.board.section = 'bosses'; ctx.go('goals'); })));
 
+  const js = journalStats(state, ctx.today);
+  const reviews = Object.values(state.reviews || {});
+  const rem = state.settings.reminders;
+  const lock = getLock();
+  const ritual = card('Reflexión y rituales', null, h('div', { class: 'list' },
+    row('book', 'Diario', js.total ? `${js.total} ${js.total === 1 ? 'entrada' : 'entradas'} · racha ${js.current} d` : `Escribe cada día · +${prog.journalXp} XP`, () => openJournal(ctx)),
+    row('chart', 'Revisiones semanales', reviews.length ? `${reviews.length} hechas · última nota ${reviews.sort((a, b) => b.weekStart.localeCompare(a.weekStart))[0].grade}` : `Informe con nota S–D · +${prog.reviewXp} XP`, () => openReviewHistory(ctx)),
+    row('widget', 'Vista rápida', 'Tu día de un vistazo, estilo widget', () => openGlance(ctx))));
+
+  const device = card('iPhone', null, h('div', { class: 'list' },
+    row('bell', 'Recordatorios', rem.enabled ? `Activados · ${rem.before} min antes · cierre ${rem.dailyTime}` : 'Desactivados · exportar al Calendario', () => openReminderSettings(ctx)),
+    row('faceid', 'Bloqueo con Face ID', lock && lock.enabled ? `Activado${lock.credId ? ' · Face ID' : ' · código'}` : 'Desactivado', () => openLockSettings(ctx))));
+
   const settings = card('Ajustes', null, h('div', { class: 'list' },
     row('tag', 'Categorías y atributos', `${state.categories.length} categorías`, () => manageCategories(ctx)),
     row('bolt', 'Progresión y experiencia', `Base ${prog.xpBase} · exponente ${prog.xpExponent} · ${prog.xpPerGold} XP = 1 Gold`, () => progressionSettings(ctx)),
@@ -54,7 +73,7 @@ export function profileView(ctx) {
 
   return h('div', { class: 'view view-profile' },
     h('header', { class: 'view-header' }, h('h1', { class: 'view-title' }, 'Perfil')),
-    player, game, ladder, settings,
+    player, game, ritual, device, ladder, settings,
     h('p', { class: 'hint center' }, 'LIFE SYSTEM · tus datos sólo se guardan en este dispositivo.'));
 }
 
@@ -168,6 +187,7 @@ function progressionSettings(ctx) {
         h('div', { class: 'section-label' }, 'Gold'),
         field('XP necesaria por cada Gold', num(d, 'xpPerGold', { min: '1', step: '1' })),
         h('div', { class: 'section-label' }, 'Racha perfecta'),
+        h('div', { class: 'grid-2' }, field('XP por día de diario', num(d, 'journalXp', { min: '0', step: '1' })), field('XP por revisión semanal', num(d, 'reviewXp', { min: '0', step: '1' }))),
         h('div', { class: 'grid-2' }, field('XP extra por día seguido', num(d, 'streakPerDay', { min: '0', step: '1' })), field('Tope diario', num(d, 'streakMax', { min: '0', step: '1' }))),
         h('p', { class: 'hint' }, 'Bonificación al completar todas las misiones del día varios días seguidos. Los hitos (7, 14, 30, 60, 100 y 365 días) suman aparte.'),
         h('div', { class: 'section-label' }, 'Nivel inicial de cada rango'),
