@@ -19,6 +19,8 @@ import { reviewCard, focusCard } from '../reviewFlow.js';
 import { openGlance } from '../glance.js';
 import { activityCard } from '../activitySheets.js';
 import { assistantButton } from '../assistantView.js';
+import { challengeCard } from '../challengeCard.js';
+import { backupCard } from '../backup.js';
 
 const SYSTEM_MESSAGES = [
   'Misiones diarias disponibles. La recompensa espera a quien actúa.',
@@ -180,5 +182,5 @@ export function homeView(ctx) {
 
   const recentCard = activityCard(ctx);
 
-  return h('div', { class: 'view view-home' }, top, sysMsg, hero, reviewCard(ctx), todayCard, focusCard(ctx), streakCard(ctx), bossBlock, habitsCard, journalCard(ctx), goalsCard, weekCard, upcomingCard, attrCard, recentCard);
+  return h('div', { class: 'view view-home' }, top, sysMsg, hero, backupCard(ctx), reviewCard(ctx), todayCard, challengeCard(ctx), focusCard(ctx), streakCard(ctx), bossBlock, habitsCard, journalCard(ctx), goalsCard, weekCard, upcomingCard, attrCard, recentCard);
 }

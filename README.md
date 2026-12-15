@@ -73,3 +73,10 @@ sw.js                   Funcionamiento sin conexión
 - [x] **Fase 5:** *Asistente del Sistema* local y sin internet: crea misiones en lenguaje natural («correr 30 min mañana a las 7 difícil»), detecta misiones atrasadas, días sobrecargados, atributos descuidados y objetivos en riesgo, y organiza el día con horas. **Nada se aplica sin pulsar «Aplicar»** y todo se puede deshacer. IA opcional con Claude (desactivada por defecto, con tu propia clave guardada sólo en el dispositivo; el diario sólo se envía si lo permites). Actividad reciente editable (ocultar o retirar registros). Optimización: formateo de fechas memorizado, listas largas paginadas y el guardado de los datos siempre tiene prioridad sobre las copias locales. 62 pruebas automáticas.
 
   **Sobre la IA opcional:** usa el modelo `claude-opus-5-5` con la API de Anthropic directamente desde el navegador. El SDK oficial (`vendor/anthropic-sdk.js`, generado con esbuild a partir de `@anthropic-ai/sdk`) sólo se descarga si la activas. Se envía un resumen de 7 días de agenda, objetivos y hábitos; nunca se aplican cambios sin tu confirmación.
+
+## Mejoras posteriores
+
+- **Retos diarios del Sistema**: 3 retos nuevos cada día con XP extra (+50 si completas los tres). La XP se concede y se retira sola según el progreso real de hoy, como la racha.
+- **Copia de seguridad fuera del iPhone**: aviso en Inicio si llevas 7 días sin exportar una copia a Archivos / iCloud Drive.
+- **Sonidos** sintetizados (sin archivos ni red), desactivables en Perfil → Experiencia de uso.
+- **Guía de bienvenida** de 6 pantallas, que se puede volver a abrir desde Perfil → Guía del Sistema.

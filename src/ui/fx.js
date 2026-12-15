@@ -1,4 +1,5 @@
 // Efectos: XP flotante, ventanas de «SISTEMA» y celebración de subida de nivel.
+import { sfx } from './sound.js';
 import { h, haptic, fmtNum } from './dom.js';
 
 let animationsEnabled = true;
@@ -32,6 +33,7 @@ function next() {
   if (!item) { showing = false; return; }
   showing = true;
   haptic('success');
+  sfx(item.tone === 'rank' || item.tone === 'boss' ? 'rank' : item.tone === 'level' || item.tone === 'goal' || item.tone === 'attr' ? 'level' : 'achievement');
   const particles = reduced() ? [] : Array.from({ length: 24 }, (_, i) =>
     h('i', { class: 'particle', style: { '--a': `${(360 / 24) * i}deg`, '--d': `${90 + Math.random() * 120}px`, '--t': `${0.9 + Math.random() * 0.8}s` } }));
   const el = h('div', { class: `sys-overlay tone-${item.tone}`, role: 'alertdialog', 'aria-label': item.title },
@@ -90,6 +92,7 @@ let bannerHost;
 export function achievementBanner(a) {
   if (!bannerHost) { bannerHost = h('div', { class: 'ach-host', 'aria-live': 'polite' }); document.body.append(bannerHost); }
   haptic('success');
+  sfx('achievement');
   const el = h('div', { class: `ach-banner r-${a.rarity}`, style: { '--rc': a.rarityInfo.color }, role: 'status' },
     h('div', { class: 'ach-banner-shine' }),
     h('div', { class: 'ach-banner-icon' }, a.icon),
@@ -107,6 +110,7 @@ export function achievementBanner(a) {
 
 /** Aviso de golpe a un Boss con su barra de vida. */
 export function bossHit(boss, st, dmg) {
+  sfx('hit');
   if (!bannerHost) { bannerHost = h('div', { class: 'ach-host', 'aria-live': 'polite' }); document.body.append(bannerHost); }
   const before = Math.min(st.hpMax, st.hp + Math.round(dmg * (st.source === 'tasks' ? st.hpMax / Math.max(1, st.linked.filter((t) => t.recurrence.type === 'none').reduce((a, t) => a + Math.max(1, t.xp), 0)) : 0)));
   const el = h('div', { class: 'boss-hit', style: { '--aura': st.tier.aura }, role: 'status' },

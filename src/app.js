@@ -6,6 +6,10 @@ import { setAnimations, xpFloat, celebrate, systemWindow, burst, achievementBann
 import { toggleHabit } from './core/habits.js';
 import { syncStreaks } from './core/streaks.js';
 import { syncAchievements } from './core/achievements.js';
+import { syncChallenges } from './core/challenges.js';
+import { setSounds, sfx, unlockAudio } from './ui/sound.js';
+import { maybeOnboard } from './ui/onboarding.js';
+
 import { findBoss, bossStatus, defeatBoss, reviveBoss } from './core/bosses.js';
 import { buyReward } from './core/shop.js';
 import { useQuick, quickUsedOn } from './core/quick.js';
@@ -31,7 +35,7 @@ const TABS = [
 ];
 
 const UI_KEY = 'lifesystem.ui.v1';
-const store = createStore(undefined, { afterMutate: (s) => ({ streak: syncStreaks(s, todayISO()), achievements: syncAchievements(s, todayISO()) }) });
+const store = createStore(undefined, { afterMutate: (s) => ({ streak: syncStreaks(s, todayISO()), challenges: syncChallenges(s, todayISO()), achievements: syncAchievements(s, todayISO()) }) });
 const app = document.getElementById('app');
 
 // Estado de interfaz (no forma parte de los datos del jugador)
@@ -93,6 +97,7 @@ const actions = {
     if (!result.changed) return;
     if (result.done) {
       haptic('success');
+      sfx('complete');
       const anchor = anchorEl || document.querySelector(`[data-task="${taskId}"][data-date="${date}"] .check`);
       xpFloat(anchor, result.xpDelta, result.goldDelta);
       burst(anchor);
@@ -121,6 +126,7 @@ const actions = {
     if (!result.changed) return;
     if (result.done) {
       haptic('success');
+      sfx('complete');
       xpFloat(anchorEl, result.xpDelta, result.goldDelta);
       burst(anchorEl, 'var(--success)');
       toast(`+${fmtNum(result.xpDelta)} XP · hábito registrado`, { action: { label: 'Deshacer', fn: () => actions.undo() }, timeout: 3000, tone: 'xp' });
@@ -159,6 +165,7 @@ const actions = {
     try { p = store.commit('Comprar recompensa', (s) => buyReward(s, rewardId)); }
     catch (e) { toast(e.message, { tone: 'error' }); haptic('error'); return; }
     haptic('success');
+    sfx('coin');
     burst(anchorEl, 'var(--gold)');
     toast(`${p.icon} ${p.name} · −${fmtNum(p.cost)} Gold. ¡Disfrútalo!`, { action: { label: 'Deshacer', fn: () => actions.undo() }, timeout: 5000, tone: 'gold' });
   },
@@ -191,6 +198,7 @@ const actions = {
   /** Recompensa de XP fuera del flujo de misiones (diario, revisión...). */
   reward(message, result, { quiet = false } = {}) {
     haptic('success');
+    sfx('complete');
     toast(message, { action: { label: 'Deshacer', fn: () => actions.undo() }, timeout: 5000, tone: 'xp' });
     if (!quiet) celebrate({ ...result, done: true });
   },
@@ -236,6 +244,7 @@ function applySettings() {
   const s = store.get().settings;
   setHaptics(s.haptics);
   setAnimations(s.animations);
+  setSounds(s.sounds !== false);
 }
 
 store.subscribe((_, meta) => {
@@ -243,6 +252,7 @@ store.subscribe((_, meta) => {
   render();
   if (meta && meta.extra) {
     if (meta.extra.streak) announceStreak(meta.extra.streak);
+    if (meta.extra.challenges) announceChallenges(meta.extra.challenges, !!(meta.extra.streak && meta.extra.streak.awarded.length));
     if (meta.extra.achievements && meta.extra.achievements.length) announceAchievements(meta.extra.achievements);
   }
 });
@@ -269,6 +279,23 @@ function announceStreak(r) {
   } else if (r.revoked.some((x) => x.date === currentDay)) {
     const x = r.revoked.find((y) => y.date === currentDay);
     setTimeout(() => toast(`Bonificación de racha retirada · −${fmtNum(x.xp)} XP`), 650);
+  }
+}
+
+/** Retos del día cumplidos (o retirados). */
+function announceChallenges(r, afterStreak) {
+  const delay = afterStreak ? 1500 : 700;
+  const all = r.awarded.find((a) => a.id === 'all');
+  const one = r.awarded.filter((a) => a.id !== 'all');
+  if (r.awarded.length) {
+    setTimeout(() => {
+      sfx('challenge');
+      if (all) systemWindow({ kicker: 'RETOS DEL DÍA', title: 'Los tres retos superados', big: `+${fmtNum(r.xpDelta)} XP`, subtitle: 'El Sistema reconoce tu esfuerzo extra.', tone: 'level' });
+      toast(one.length ? `🎯 Reto cumplido: ${one[one.length - 1].title.replace(/^Reto: /, '')} · +${fmtNum(r.xpDelta)} XP` : `🎯 Retos del día completados · +${fmtNum(r.xpDelta)} XP`, { tone: 'xp', timeout: 3500 });
+      celebrate(r);
+    }, delay);
+  } else if (r.revoked.length) {
+    setTimeout(() => toast(`Reto ya no cumplido · ${fmtNum(r.xpDelta)} XP`), delay);
   }
 }
 
@@ -312,10 +339,11 @@ startOfDay();
 render(true);
 startReminders(ctx);
 watchRelock();
+unlockAudio();
 // Pantalla de bloqueo (si está activada) y accesos directos del icono (?go=...)
 guard().then(() => {
   const go = new URLSearchParams(location.search).get('go');
-  if (!go) return;
+  if (!go) { maybeOnboard(ctx); return; }
   history.replaceState(null, '', location.pathname);
   setTimeout(() => {
     if (go === 'new') actions.openEditor(null, { date: currentDay });

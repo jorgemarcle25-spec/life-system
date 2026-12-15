@@ -46,6 +46,8 @@ export const DEFAULT_SETTINGS = {
   rollover: 'manual', // 'manual' | 'auto'
   haptics: true,
   animations: true,
+  sounds: true,
+  challenges: true, // retos diarios del Sistema
   // Recordatorios locales (sólo con la app abierta o en segundo plano reciente)
   reminders: { enabled: false, before: 10, dailyTime: '21:30', journal: true, review: true, badge: true },
   progression: DEFAULT_PROGRESSION,

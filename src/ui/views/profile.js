@@ -8,6 +8,8 @@ import { openAssistant, openAISettings } from '../assistantView.js';
 import { getAI } from '../ai.js';
 import { journalStats } from '../../core/journal.js';
 import { ACHIEVEMENTS } from '../../core/achievements.js';
+import { exportBackup, lastExportLabel } from '../backup.js';
+import { openOnboarding } from '../onboarding.js';
 import { h, icon, fmtNum, openSheet, field, confirmDialog, choose, haptic, download, pickFile } from '../dom.js';
 import { card, rankBadge, xpBar } from '../components.js';
 import { DIFFICULTIES, DEFAULT_PROGRESSION, validateProgression, totalXpForLevel } from '../../core/progression.js';
@@ -71,8 +73,9 @@ export function profileView(ctx) {
     row('tag', 'Categorías y atributos', `${state.categories.length} categorías`, () => manageCategories(ctx)),
     row('bolt', 'Progresión y experiencia', `Base ${prog.xpBase} · exponente ${prog.xpExponent} · ${prog.xpPerGold} XP = 1 Gold`, () => progressionSettings(ctx)),
     row('calendar', 'Agenda', `Semana desde el ${state.settings.weekStart === 1 ? 'lunes' : 'domingo'} · atrasadas: ${state.settings.rollover === 'auto' ? 'automático' : 'manual'}`, () => agendaSettings(ctx)),
-    row('sparkle', 'Experiencia de uso', `Vibración ${state.settings.haptics ? 'activada' : 'desactivada'} · animaciones ${state.settings.animations ? 'activadas' : 'reducidas'}`, () => uxSettings(ctx)),
+    row('sparkle', 'Experiencia de uso', `Sonidos ${state.settings.sounds !== false ? 'activados' : 'desactivados'} · animaciones ${state.settings.animations ? 'activadas' : 'reducidas'} · retos ${state.settings.challenges !== false ? 'activados' : 'desactivados'}`, () => uxSettings(ctx)),
     row('database', 'Datos y copias de seguridad', (() => { const u = ctx.store.usage(); const pct = Math.round((u.total / u.budget) * 100); return `${(u.total / 1024).toFixed(0)} KB en el dispositivo${pct >= 70 ? ` · ${pct}% del espacio: exporta una copia` : ''} · exportar, importar, restaurar`; })(), () => dataSettings(ctx)),
+    row('book', 'Guía del Sistema', 'Vuelve a ver la introducción', () => openOnboarding(ctx)),
     row('phone', 'Instalar en el iPhone', 'Pantalla de inicio y uso sin conexión', () => installInfo(ctx))));
 
   return h('div', { class: 'view view-profile' },
@@ -238,7 +241,9 @@ function uxSettings(ctx) {
         h('input', { type: 'checkbox', class: 'switch', checked: s[key], onChange: (e) => ctx.store.commit('Ajustes', (st) => { st.settings[key] = e.target.checked; }) }));
       body.append(h('div', { class: 'form' },
         sw('Vibración háptica', 'haptics', 'En iPhone requiere iOS 18 o posterior.'),
-        sw('Animaciones y celebraciones', 'animations', 'Desactívalas para una interfaz más sobria.')));
+        sw('Animaciones y celebraciones', 'animations', 'Desactívalas para una interfaz más sobria.'),
+        sw('Sonidos', 'sounds', 'Efectos breves al completar misiones, subir de nivel o lograr algo. Respetan el modo silencio del iPhone.'),
+        sw('Retos diarios del Sistema', 'challenges', 'Tres retos nuevos cada día con XP extra.')));
     },
   });
 }
@@ -255,8 +260,8 @@ function dataSettings(ctx) {
         body.replaceChildren(h('div', { class: 'form' },
           h('p', { class: 'hint' }, 'Todo se guarda automáticamente en este dispositivo. Exporta una copia de vez en cuando y guárdala en Archivos o iCloud Drive.'),
           h('div', { class: 'list' },
-            h('button', { class: 'list-row', onClick: () => { download(`life-system-${stamp}.json`, JSON.stringify({ app: 'life-system', exportedAt: new Date().toISOString(), data: st }, null, 2)); ctx.notify('Copia exportada'); } },
-              h('span', { class: 'list-row-icon' }, icon('download', 18)), h('div', { class: 'list-row-main' }, h('div', null, 'Exportar todo (JSON)'), h('div', { class: 'muted small' }, `${st.tasks.length} misiones · ${Object.keys(st.completions).length} completados`))),
+            h('button', { class: 'list-row', onClick: () => { exportBackup(ctx); paint(); } },
+              h('span', { class: 'list-row-icon' }, icon('download', 18)), h('div', { class: 'list-row-main' }, h('div', null, 'Exportar todo (JSON)'), h('div', { class: 'muted small' }, `${st.tasks.length} misiones · ${Object.keys(st.completions).length} registros · ${lastExportLabel(ctx.today).toLowerCase()}`))),
             h('button', { class: 'list-row', onClick: async () => {
               const text = await pickFile();
               if (text == null) return;

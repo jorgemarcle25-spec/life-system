@@ -9,7 +9,7 @@ export const activityList = (state, { includeHidden = false } = {}) =>
 /** ¿Se puede retirar la XP de este registro sin dejar datos incoherentes? */
 export function canRemove(state, c) {
   if (!c) return false;
-  if (c.type === 'streak') return false; // se recalcula sola
+  if (c.type === 'streak' || c.type === 'challenge') return false; // se recalculan solas
   if (c.type === 'goal') return !state.goals.some((g) => g.id === c.goalId && g.status === 'completed');
   if (c.type === 'bossWin') return !(state.bosses || []).some((b) => b.id === c.defeatedBossId && b.status === 'defeated');
   return true; // misiones y hábitos: equivale a desmarcarlos
@@ -17,6 +17,7 @@ export function canRemove(state, c) {
 
 export function removeReason(state, c) {
   if (c.type === 'streak') return 'La bonificación de racha se calcula sola a partir de tus días perfectos.';
+  if (c.type === 'challenge') return 'La recompensa de los retos se calcula sola: si dejas de cumplir el reto de hoy, se retira.';
   if (c.type === 'goal') return 'El objetivo sigue marcado como conseguido: reábrelo o elimínalo desde Objetivos.';
   if (c.type === 'bossWin') return 'El Boss sigue derrotado: revívelo o elimínalo desde Bosses.';
   return '';
