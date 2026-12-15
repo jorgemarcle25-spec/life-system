@@ -10,6 +10,10 @@ import { streakCard } from '../streakCard.js';
 import { quickStrip } from '../quickSheets.js';
 import { habitRow, openHabitEditor } from '../habitSheets.js';
 import { openGoalDetail } from '../goalSheets.js';
+import { openShop } from '../shopSheets.js';
+import { bossCard } from '../bossSheets.js';
+import { bossStatus } from '../../core/bosses.js';
+import { ACHIEVEMENTS } from '../../core/achievements.js';
 
 const RANK_TITLES = { E: 'Cazador novato', D: 'Cazador en ascenso', C: 'Cazador experimentado', B: 'Cazador de élite', A: 'Cazador veterano', S: 'Cazador de rango S', SS: 'Monarca en ciernes', SSS: 'Monarca', LEGEND: 'Leyenda viviente' };
 
@@ -28,6 +32,7 @@ export function homeView(ctx) {
 
   // ── Cabecera del jugador ──
   const hero = h('section', { class: `hero rank-tone-${p.rank.id}` },
+    h('div', { class: 'hero-inner-bg' }),
     h('div', { class: 'hero-top' },
       h('div', null,
         h('div', { class: 'kicker' }, h('span', { class: 'sys-dot' }), fmtLong(today)),
@@ -44,7 +49,8 @@ export function homeView(ctx) {
       h('span', { class: 'muted' }, `Total ${fmtNum(p.total)} XP`)),
     h('div', { class: 'stat-pills' },
       h('div', { class: 'stat-pill' }, icon('flame', 16, 'c-flame'), h('b', null, String(st.current)), h('span', null, st.current === 1 ? 'día perfecto' : 'días perfectos')),
-      h('div', { class: 'stat-pill' }, icon('coin', 16, 'c-gold'), h('b', null, fmtNum(p.gold)), h('span', null, 'Gold')),
+      h('button', { class: 'stat-pill', 'aria-label': 'Abrir la tienda', onClick: () => openShop(ctx) }, icon('coin', 16, 'c-gold'), h('b', null, fmtNum(p.gold)), h('span', null, 'Gold')),
+      h('button', { class: 'stat-pill', 'aria-label': 'Ver logros', onClick: () => { ctx.ui.progress.view = 'achievements'; ctx.go('progress'); } }, icon('trophy', 16, 'c-violet'), h('b', null, `${Object.keys(state.achievements || {}).length}/${ACHIEVEMENTS.length}`), h('span', null, 'logros')),
       h('div', { class: 'stat-pill' }, icon('check', 16, 'c-accent'), h('b', null, `${doneToday}/${items.length}`), h('span', null, 'hoy'))));
 
   // ── Misiones de hoy ──
@@ -57,6 +63,12 @@ export function homeView(ctx) {
       ? h('div', { class: 'task-list' }, items.map((it) => taskRow(ctx, it)))
       : emptyState({ iconName: 'sword', title: 'Sin misiones para hoy', text: 'Define tu primera misión o añade una rápida.', action: { label: 'Nueva misión', fn: () => ctx.actions.openEditor(null, { date: today }) } }),
     quickStrip(ctx, today));
+
+  // ── Boss activo más cercano a caer ──
+  const bosses = (state.bosses || []).filter((b) => b.status === 'active').map((b) => ({ b, st: bossStatus(state, b) })).sort((a, b) => b.st.pct - a.st.pct);
+  const bossBlock = bosses.length ? h('section', { class: 'home-boss' },
+    h('div', { class: 'section-label' }, h('span', null, '⚔️ Boss Battle'), h('button', { class: 'link-btn', onClick: () => { ctx.ui.board.section = 'bosses'; ctx.go('goals'); } }, bosses.length > 1 ? `Ver los ${bosses.length}` : 'Ver', icon('chevronR', 14))),
+    bossCard(ctx, bosses[0].b)) : null;
 
   // ── Hábitos de hoy ──
   const habits = habitsForDay(state, today, today);
@@ -133,5 +145,5 @@ export function homeView(ctx) {
         h('span', { class: 'recent-xp' }, `+${fmtNum(c.xp)}`));
     }))) : null;
 
-  return h('div', { class: 'view view-home' }, hero, todayCard, streakCard(ctx), habitsCard, goalsCard, weekCard, upcomingCard, attrCard, recentCard);
+  return h('div', { class: 'view view-home' }, hero, todayCard, streakCard(ctx), bossBlock, habitsCard, goalsCard, weekCard, upcomingCard, attrCard, recentCard);
 }

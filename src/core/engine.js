@@ -27,6 +27,11 @@ export function categoryXp(state) {
   return map;
 }
 
+/** Gold extra de los logros desbloqueados. */
+export const bonusGold = (state) => Object.values(state.achievements || {}).reduce((a, x) => a + (x.gold || 0), 0);
+/** Gold gastado en la tienda (más el gasto heredado de versiones anteriores). */
+export const spentGold = (state) => (state.goldSpent || 0) + (state.purchases || []).reduce((a, x) => a + (x.cost || 0), 0);
+
 export function playerSummary(state) {
   const p = state.settings.progression;
   const xp = totalXp(state);
@@ -34,8 +39,10 @@ export function playerSummary(state) {
   return {
     ...info,
     rank: rankFor(info.level, p.ranks),
-    gold: goldEarned(xp, p.xpPerGold) - (state.goldSpent || 0),
+    gold: goldEarned(xp, p.xpPerGold) + bonusGold(state) - spentGold(state),
     goldTotal: goldEarned(xp, p.xpPerGold),
+    goldBonus: bonusGold(state),
+    goldSpent: spentGold(state),
   };
 }
 
@@ -95,6 +102,7 @@ export function setComplete(state, taskId, date, force, now = new Date()) {
   const entry = target ? {
     taskId: task.id,
     goalId: task.goalId || null,
+    bossId: task.bossId || null,
     title: task.title,
     date: isRecurring(task) ? date : task.date,
     day: toISO(now),
@@ -150,7 +158,7 @@ export function updateTask(state, id, patch) {
     const c = state.completions[id];
     if (c && !isRec) {
       // Misión puntual completada y editada: su recompensa sigue a la definición.
-      Object.assign(c, { xp: t.xp, categoryId: t.categoryId, goalId: t.goalId || null, title: t.title, minutes: t.duration || 0, type: t.type, date: t.date });
+      Object.assign(c, { xp: t.xp, categoryId: t.categoryId, goalId: t.goalId || null, bossId: t.bossId || null, title: t.title, minutes: t.duration || 0, type: t.type, date: t.date });
     } else if (c && isRec) {
       // Pasa a recurrente: el completado se asigna a la ocurrencia de su fecha.
       const nk = `${id}@${c.date}`;

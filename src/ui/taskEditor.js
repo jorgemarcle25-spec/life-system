@@ -24,7 +24,7 @@ export function openTaskEditor(ctx, task, defaults = {}) {
     : {
         title: '', description: '', notes: '', type: defaults.type || 'daily', categoryId: defaults.categoryId || null,
         difficulty: 'normal', priority: 'medium', xp: 0, xpManual: false, date: occDate, time: defaults.time || null,
-        duration: null, due: null, recurrence: { type: 'none', interval: 1, days: [], until: null }, subtasks: [], goalId: defaults.goalId || null,
+        duration: null, due: null, recurrence: { type: 'none', interval: 1, days: [], until: null }, subtasks: [], goalId: defaults.goalId || null, bossId: defaults.bossId || null,
       };
   if (quick) Object.assign(d, JSON.parse(JSON.stringify(quick)), { subtasks: quick.subtasks.map((title) => ({ id: uid(), title })) });
   if (quickMode) { d.xp = d.xp || 0; d.description = d.description || ''; d.notes = d.notes || ''; }
@@ -156,6 +156,7 @@ export function openTaskEditor(ctx, task, defaults = {}) {
           field('Prioridad', h('select', { class: 'input', onChange: (e) => (d.priority = e.target.value) }, PRIORITIES.map((p) => h('option', { value: p.id, selected: p.id === d.priority ? true : null }, p.label))))),
         xpRow,
         goalField(),
+        bossField(),
         quickMode ? h('div', { class: 'field-hint quick-hint' }, icon('bolt', 14), 'Una misión rápida es una plantilla: añádela a cualquier día con un toque desde la Agenda.') : null,
         quickMode ? field('Hora (opcional)', h('input', { class: 'input', type: 'time', value: d.time || '', onInput: (e) => (d.time = e.target.value || null) })) : null,
         quickMode ? null : h('div', { class: 'grid-2' },
@@ -180,6 +181,15 @@ export function openTaskEditor(ctx, task, defaults = {}) {
             h('button', { class: 'btn btn-ghost btn-danger-text', onClick: remove }, icon('trash', 16), 'Eliminar')))));
 
       if (isNew) setTimeout(() => titleInput.focus(), 320);
+
+      function bossField() {
+        if (quickMode) return null;
+        const bosses = (state.bosses || []).filter((b) => (b.status === 'active' && !b.goalId) || b.id === d.bossId);
+        if (!bosses.length) return null;
+        return field('Atacar a un Boss', h('select', { class: 'input', onChange: (e) => (d.bossId = e.target.value || null) },
+          h('option', { value: '' }, 'Ninguno'),
+          bosses.map((b) => h('option', { value: b.id, selected: b.id === d.bossId ? true : null }, `${b.icon} ${b.name}`))), 'Al completarla le quitas vida al Boss según su XP.');
+      }
 
       function goalField() {
         if (quickMode) return null;

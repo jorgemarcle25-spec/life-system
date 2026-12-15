@@ -8,6 +8,7 @@ import { MISSION_TYPES } from '../../core/model.js';
 import * as E from '../../core/engine.js';
 import { periodSummary, summaryLines, periodRange, categoryHistory } from '../../core/stats.js';
 import { streakInfo } from '../../core/streaks.js';
+import { achievementsPanel } from '../achievementsView.js';
 import { habitConsistency } from '../../core/habits.js';
 import { goalsCompletedInRange } from '../../core/goals.js';
 import { fmtLong, fmtMonth } from '../../core/dates.js';
@@ -35,7 +36,9 @@ export function progressView(ctx) {
       ctx.notify('CSV exportado');
     } }, icon('download', 20))));
 
-  const seg = segmented(PERIODS.map((x) => ({ id: x.id, label: x.label })), period.id, (v) => ctx.setUI('progress', { period: v }));
+  const viewSeg = segmented([{ id: 'stats', label: 'Estadísticas', icon: 'chart' }, { id: 'achievements', label: 'Logros', icon: 'trophy' }], ctx.ui.progress.view || 'stats', (v) => ctx.setUI('progress', { view: v }));
+  if (ctx.ui.progress.view === 'achievements') return h('div', { class: 'view view-progress' }, header, viewSeg, ...achievementsPanel(ctx));
+  const seg = h('div', null, viewSeg, segmented(PERIODS.map((x) => ({ id: x.id, label: x.label })), period.id, (v) => ctx.setUI('progress', { period: v }), 'segmented-sm seg-period'));
 
   const totalCompletions = Object.keys(state.completions).length;
   if (!totalCompletions) {

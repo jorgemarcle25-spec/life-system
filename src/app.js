@@ -2,9 +2,12 @@ import { createStore } from './core/store.js';
 import { today as todayISO } from './core/dates.js';
 import * as E from './core/engine.js';
 import { h, icon, toast, haptic, setHaptics, closeTopSheet, hasOpenSheet, fmtNum } from './ui/dom.js';
-import { setAnimations, xpFloat, celebrate, systemWindow } from './ui/fx.js';
+import { setAnimations, xpFloat, celebrate, systemWindow, burst, achievementBanner, bossHit } from './ui/fx.js';
 import { toggleHabit } from './core/habits.js';
 import { syncStreaks } from './core/streaks.js';
+import { syncAchievements } from './core/achievements.js';
+import { findBoss, bossStatus, defeatBoss, reviveBoss } from './core/bosses.js';
+import { buyReward } from './core/shop.js';
 import { useQuick, quickUsedOn } from './core/quick.js';
 import { enableDrag } from './ui/components.js';
 import { openTaskEditor } from './ui/taskEditor.js';
@@ -23,7 +26,7 @@ const TABS = [
 ];
 
 const UI_KEY = 'lifesystem.ui.v1';
-const store = createStore(undefined, { afterMutate: (s) => syncStreaks(s, todayISO()) });
+const store = createStore(undefined, { afterMutate: (s) => ({ streak: syncStreaks(s, todayISO()), achievements: syncAchievements(s, todayISO()) }) });
 const app = document.getElementById('app');
 
 // Estado de interfaz (no forma parte de los datos del jugador)
@@ -43,7 +46,12 @@ let toggleLock = new Set();
 const main = h('main', { class: 'main', id: 'main' });
 const tabbar = h('nav', { class: 'tabbar', 'aria-label': 'Navegación principal' });
 const fab = h('button', { class: 'fab', 'aria-label': 'Nueva misión', onClick: () => actions.openEditor(null, { date: ui.tab === 'agenda' ? ui.agenda.date : currentDay }) }, icon('plus', 26));
-app.append(main, fab, tabbar);
+// Fondo vivo: auroras, rejilla del Sistema y partículas flotantes (decorativo)
+const bgFx = h('div', { class: 'bg-fx', 'aria-hidden': 'true' },
+  h('i', { class: 'aurora a1' }), h('i', { class: 'aurora a2' }), h('i', { class: 'aurora a3' }),
+  h('div', { class: 'bg-grid' }),
+  Array.from({ length: 18 }, () => h('i', { class: 'mote', style: { left: `${Math.random() * 100}%`, '--s': `${1.5 + Math.random() * 2.5}px`, '--t': `${10 + Math.random() * 14}s`, '--dl': `${-Math.random() * 20}s`, '--dx': `${(Math.random() - 0.5) * 80}px` } })));
+app.append(bgFx, main, fab, tabbar);
 
 const ctx = {
   store,
@@ -80,7 +88,15 @@ const actions = {
     if (!result.changed) return;
     if (result.done) {
       haptic('success');
-      xpFloat(anchorEl || document.querySelector(`[data-task="${taskId}"][data-date="${date}"] .check`), result.xpDelta, result.goldDelta);
+      const anchor = anchorEl || document.querySelector(`[data-task="${taskId}"][data-date="${date}"] .check`);
+      xpFloat(anchor, result.xpDelta, result.goldDelta);
+      burst(anchor);
+      const task = E.findTask(store.get(), taskId);
+      const boss = task && task.bossId ? findBoss(store.get(), task.bossId) : null;
+      if (boss && boss.status === 'active' && task.recurrence.type === 'none') {
+        const bs = bossStatus(store.get(), boss);
+        if (bs.source === 'tasks') setTimeout(() => bossHit(boss, bs, task.xp), 250);
+      }
       toast(`+${fmtNum(result.xpDelta)} XP${result.goldDelta > 0 ? ` · +${result.goldDelta} Gold` : ''}`, { action: { label: 'Deshacer', fn: () => actions.undo() }, timeout: 3000, tone: 'xp' });
       celebrate(result);
     } else {
@@ -101,6 +117,7 @@ const actions = {
     if (result.done) {
       haptic('success');
       xpFloat(anchorEl, result.xpDelta, result.goldDelta);
+      burst(anchorEl, 'var(--success)');
       toast(`+${fmtNum(result.xpDelta)} XP · hábito registrado`, { action: { label: 'Deshacer', fn: () => actions.undo() }, timeout: 3000, tone: 'xp' });
       celebrate(result);
     } else {
@@ -110,8 +127,35 @@ const actions = {
   },
   celebrateGoal(goal, result) {
     if (!result || !result.changed) return;
-    systemWindow({ kicker: 'OBJETIVO CONSEGUIDO', title: goal.name, big: `+${fmtNum(result.xpDelta)} XP`, subtitle: goal.motivation ? `«${goal.motivation.slice(0, 120)}»` : 'Has cumplido lo que te propusiste.', tone: 'rank' });
+    haptic('success');
+    systemWindow({ kicker: 'OBJETIVO CONSEGUIDO', title: goal.name, big: `+${fmtNum(result.xpDelta)} XP`, subtitle: goal.motivation ? `«${goal.motivation.slice(0, 120)}»` : 'Has cumplido lo que te propusiste.', tone: 'goal',
+      action: { label: 'Deshacer', fn: () => actions.undo() } });
+    toast(`Objetivo conseguido · +${fmtNum(result.xpDelta)} XP`, { action: { label: 'Deshacer', fn: () => actions.undo() }, timeout: 7000, tone: 'xp' });
     celebrate({ ...result, done: true });
+  },
+  /** Golpe final a un Boss con la vida a 0. */
+  defeatBoss(bossId) {
+    const boss = findBoss(store.get(), bossId);
+    let r;
+    try { r = store.commit('Derrotar Boss', (s) => defeatBoss(s, bossId)); }
+    catch (e) { toast(e.message, { tone: 'error' }); haptic('error'); return; }
+    haptic('success');
+    systemWindow({ kicker: 'BOSS DERROTADO', title: `${boss.icon} ${boss.name}`, big: `+${fmtNum(r.xpDelta)} XP`, subtitle: boss.epithet ? `«${boss.epithet}» ha caído. El Sistema reconoce tu victoria.` : 'El Sistema reconoce tu victoria.', tone: 'boss',
+      action: { label: 'Deshacer', fn: () => actions.undo() } });
+    toast(`${boss.name} derrotado · +${fmtNum(r.xpDelta)} XP`, { action: { label: 'Deshacer', fn: () => actions.undo() }, timeout: 7000, tone: 'xp' });
+    celebrate({ ...r, done: true });
+  },
+  reviveBoss(bossId) {
+    store.commit('Revivir Boss', (s) => reviveBoss(s, bossId));
+    ctx.notify('El Boss vuelve a estar activo', true);
+  },
+  buyReward(rewardId, anchorEl) {
+    let p;
+    try { p = store.commit('Comprar recompensa', (s) => buyReward(s, rewardId)); }
+    catch (e) { toast(e.message, { tone: 'error' }); haptic('error'); return; }
+    haptic('success');
+    burst(anchorEl, 'var(--gold)');
+    toast(`${p.icon} ${p.name} · −${fmtNum(p.cost)} Gold. ¡Disfrútalo!`, { action: { label: 'Deshacer', fn: () => actions.undo() }, timeout: 5000, tone: 'gold' });
   },
   move(taskId, from, to) {
     try {
@@ -171,6 +215,8 @@ function render(tabChanged = false) {
     fab.hidden = !(ui.tab === 'home' || ui.tab === 'agenda');
     renderTabbar();
     document.documentElement.dataset.rank = E.playerSummary(store.get()).rank.id;
+    const rc = getComputedStyle(document.querySelector('.hero') || document.documentElement).getPropertyValue('--rc');
+    if (rc) document.documentElement.style.setProperty('--rank-c', rc.trim());
   });
 }
 
@@ -183,8 +229,19 @@ function applySettings() {
 store.subscribe((_, meta) => {
   applySettings();
   render();
-  if (meta && meta.extra) announceStreak(meta.extra);
+  if (meta && meta.extra) {
+    if (meta.extra.streak) announceStreak(meta.extra.streak);
+    if (meta.extra.achievements && meta.extra.achievements.length) announceAchievements(meta.extra.achievements);
+  }
 });
+
+/** Logros nuevos: banner por logro (máx. 3) y resumen si son muchos (p. ej. al actualizar). */
+function announceAchievements(list) {
+  const order = ['mythic', 'legendary', 'epic', 'rare', 'common'];
+  const sorted = [...list].sort((a, b) => order.indexOf(a.rarity) - order.indexOf(b.rarity));
+  sorted.slice(0, 3).forEach((a, i) => setTimeout(() => achievementBanner(a), 900 + i * 2600));
+  if (list.length > 3) setTimeout(() => toast(`🏆 ${list.length} logros desbloqueados · míralos en Progreso → Logros`, { timeout: 5000, tone: 'gold' }), 900);
+}
 
 /** Aviso cuando un cambio premia (o retira) un día perfecto. */
 function announceStreak(r) {

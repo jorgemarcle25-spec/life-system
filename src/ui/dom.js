@@ -80,6 +80,8 @@ const ICONS = {
   arrowR: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
   note: '<path d="M5 3h10l4 4v14H5z"/><path d="M9 11h6M9 15h6"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M9 20h6M10 17h4"/>',
+  shop: '<path d="M4 9h16l-1 11H5z"/><path d="M9 9V7a3 3 0 0 1 6 0v2"/>',
 };
 
 export function icon(name, size = 20, extraClass = '') {

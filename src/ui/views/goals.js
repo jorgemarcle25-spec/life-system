@@ -10,21 +10,23 @@ import { goalProgress } from '../../core/goals.js';
 import { habitsForDay } from '../../core/habits.js';
 import { goalCard, openGoalEditor, goalsEmpty } from '../goalSheets.js';
 import { habitRow, openHabitEditor, habitsEmpty } from '../habitSheets.js';
+import { bossesSection, openBossEditor } from '../bossSheets.js';
 
-const SECTIONS = [{ id: 'goals', label: 'Objetivos' }, { id: 'habits', label: 'Hábitos' }, { id: 'missions', label: 'Misiones' }];
+const SECTIONS = [{ id: 'goals', label: 'Objetivos' }, { id: 'bosses', label: 'Bosses' }, { id: 'habits', label: 'Hábitos' }, { id: 'missions', label: 'Misiones' }];
 
 export function goalsView(ctx) {
   const section = ctx.ui.board.section || 'goals';
   const add = {
     goals: () => openGoalEditor(ctx, null),
     habits: () => openHabitEditor(ctx, null),
+    bosses: () => openBossEditor(ctx, null),
     missions: () => ctx.actions.openEditor(null, { date: ctx.today, type: 'main' }),
   }[section];
   const header = h('header', { class: 'view-header' },
     h('h1', { class: 'view-title' }, 'Objetivos'),
-    h('div', { class: 'header-actions' }, h('button', { class: 'icon-btn', 'aria-label': section === 'goals' ? 'Nuevo objetivo' : section === 'habits' ? 'Nuevo hábito' : 'Nueva misión', onClick: add }, icon('plus', 22))));
+    h('div', { class: 'header-actions' }, h('button', { class: 'icon-btn', 'aria-label': section === 'goals' ? 'Nuevo objetivo' : section === 'habits' ? 'Nuevo hábito' : section === 'bosses' ? 'Invocar Boss' : 'Nueva misión', onClick: add }, icon('plus', 22))));
   const nav = segmented(SECTIONS, section, (v) => ctx.setUI('board', { section: v }));
-  const content = section === 'goals' ? goalsSection(ctx) : section === 'habits' ? habitsSection(ctx) : missionsBoard(ctx);
+  const content = section === 'goals' ? goalsSection(ctx) : section === 'bosses' ? bossesSection(ctx) : section === 'habits' ? habitsSection(ctx) : missionsBoard(ctx);
   return h('div', { class: 'view view-goals' }, header, nav, ...content);
 }
 

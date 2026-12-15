@@ -1,3 +1,5 @@
+import { openShop } from '../shopSheets.js';
+import { ACHIEVEMENTS } from '../../core/achievements.js';
 import { h, icon, fmtNum, openSheet, field, confirmDialog, choose, haptic, download, pickFile } from '../dom.js';
 import { card, rankBadge, xpBar } from '../components.js';
 import { DIFFICULTIES, DEFAULT_PROGRESSION, validateProgression, totalXpForLevel } from '../../core/progression.js';
@@ -36,6 +38,12 @@ export function profileView(ctx) {
     h('div', { class: 'list-row-main' }, h('div', null, label), sub ? h('div', { class: 'muted small' }, sub) : null),
     icon('chevronR', 16));
 
+  const p3 = E.playerSummary(state);
+  const game = card('Recompensas', null, h('div', { class: 'list' },
+    row('shop', 'Tienda', `${fmtNum(p3.gold)} Gold disponibles · ${state.rewards.length} recompensas`, () => openShop(ctx)),
+    row('trophy', 'Logros', `${Object.keys(state.achievements || {}).length} de ${ACHIEVEMENTS.length} desbloqueados`, () => { ctx.ui.progress.view = 'achievements'; ctx.go('progress'); }),
+    row('sword', 'Boss Battles', `${(state.bosses || []).filter((b) => b.status === 'active').length} activos · ${(state.bosses || []).filter((b) => b.status === 'defeated').length} derrotados`, () => { ctx.ui.board.section = 'bosses'; ctx.go('goals'); })));
+
   const settings = card('Ajustes', null, h('div', { class: 'list' },
     row('tag', 'Categorías y atributos', `${state.categories.length} categorías`, () => manageCategories(ctx)),
     row('bolt', 'Progresión y experiencia', `Base ${prog.xpBase} · exponente ${prog.xpExponent} · ${prog.xpPerGold} XP = 1 Gold`, () => progressionSettings(ctx)),
@@ -46,7 +54,7 @@ export function profileView(ctx) {
 
   return h('div', { class: 'view view-profile' },
     h('header', { class: 'view-header' }, h('h1', { class: 'view-title' }, 'Perfil')),
-    player, ladder, settings,
+    player, game, ladder, settings,
     h('p', { class: 'hint center' }, 'LIFE SYSTEM · tus datos sólo se guardan en este dispositivo.'));
 }
 

@@ -67,6 +67,11 @@ export function emptyState(now = new Date()) {
     goals: [],
     habits: [],
     quickMissions: [],
+    bosses: [],
+    rewards: [],
+    purchases: [],
+    // Logros desbloqueados: id → { at, day, gold }
+    achievements: {},
     goldSpent: 0,
     // Desde cuándo cuentan las rachas de días perfectos
     streakSince: toISO(now),
@@ -95,6 +100,10 @@ export function migrate(raw) {
   s.habits = Array.isArray(raw.habits) ? raw.habits : [];
   s.goldSpent = Number(raw.goldSpent) || 0;
   s.quickMissions = Array.isArray(raw.quickMissions) ? raw.quickMissions : [];
+  s.bosses = Array.isArray(raw.bosses) ? raw.bosses : [];
+  s.rewards = Array.isArray(raw.rewards) ? raw.rewards : [];
+  s.purchases = Array.isArray(raw.purchases) ? raw.purchases : [];
+  s.achievements = raw.achievements && typeof raw.achievements === 'object' && !Array.isArray(raw.achievements) ? raw.achievements : {};
   s.streakSince = typeof raw.streakSince === 'string' ? raw.streakSince : base.streakSince;
   s.version = SCHEMA_VERSION;
   return s;
@@ -122,6 +131,7 @@ export function normalizeTask(t) {
     createdAt: t.createdAt || new Date().toISOString(),
     rolledFrom: t.rolledFrom || null,
     goalId: t.goalId || null,
+    bossId: t.bossId || null,
     quickId: t.quickId || null,
   };
 }
@@ -142,6 +152,7 @@ export function validateTask(t, state) {
   if (!PRIORITIES.some((d) => d.id === t.priority)) e.push('Prioridad no válida.');
   if (t.categoryId && state && !state.categories.some((c) => c.id === t.categoryId)) e.push('La categoría no existe.');
   if (t.goalId && state && !(state.goals || []).some((g) => g.id === t.goalId)) e.push('El objetivo asociado no existe.');
+  if (t.bossId && state && !(state.bosses || []).some((b) => b.id === t.bossId)) e.push('El Boss asociado no existe.');
   const r = t.recurrence;
   if (r && r.type !== 'none') {
     if (!RECURRENCE_TYPES.some((x) => x.id === r.type)) e.push('Repetición no válida.');

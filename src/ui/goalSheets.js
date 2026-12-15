@@ -1,3 +1,4 @@
+import { BOSS_TIERS, bossFromGoal } from '../core/bosses.js';
 import { h, icon, openSheet, field, chipGroup, choose, confirmDialog, haptic, fmtNum } from './dom.js';
 import { xpBar, emptyState, taskRow } from './components.js';
 import { celebrate } from './fx.js';
@@ -212,9 +213,17 @@ export function openGoalDetail(ctx, goalId) {
               if (g.status !== 'active') opts.push({ id: 'active', label: 'Reanudar (en curso)' });
               if (g.status !== 'paused' && !done) opts.push({ id: 'paused', label: 'Poner en pausa' });
               if (g.status !== 'abandoned') opts.push({ id: 'abandoned', label: 'Abandonar' });
+              if (!done && !(ctx.state.bosses || []).some((b) => b.goalId === g.id && b.status === 'active')) opts.push({ id: 'boss', label: '🐉 Convertir en Boss Battle' });
               opts.push({ id: 'delete', label: 'Eliminar objetivo', danger: true });
               const c = await choose({ title: g.name, options: opts });
               if (!c) return;
+              if (c === 'boss') {
+                const tier = await choose({ title: 'Nivel del Boss', message: 'Tu avance en el objetivo será el daño que le hagas. Al derrotarlo ganarás su recompensa además de la del objetivo.', options: BOSS_TIERS.map((t) => ({ id: t.id, label: `${t.label} · ${fmtNum(t.hp)} HP · +${fmtNum(t.xp)} XP` })) });
+                if (!tier) return;
+                try { ctx.store.commit('Crear Boss', (s) => bossFromGoal(s, g.id, tier)); } catch (e) { ctx.notify(e.message); return; }
+                ctx.notify('¡Ha aparecido un Boss! Búscalo en Objetivos → Bosses', true);
+                return;
+              }
               if (c === 'delete') {
                 if (!(await confirmDialog({ title: 'Eliminar objetivo', message: 'Sus misiones quedarán sin vincular. La experiencia conseguida se conserva.', confirmLabel: 'Eliminar', danger: true }))) return;
                 ctx.store.commit('Eliminar objetivo', (s) => G.deleteGoal(s, g.id));
