@@ -71,7 +71,8 @@ function dayView(ctx) {
 
   const overdueBlock = overdue.length ? h('div', { class: 'overdue-block' },
     h('div', { class: 'section-label' }, h('span', null, `Atrasadas · ${overdue.length}`), h('button', { class: 'link-btn', onClick: () => ctx.actions.rolloverAll() }, 'Mover todas a hoy')),
-    h('div', { class: 'task-list' }, overdue.map((it) => taskRow(ctx, it, { showDate: true, onMoveToday: () => ctx.actions.move(it.task.id, it.date, ctx.today) })))) : null;
+    h('div', { class: 'task-list' }, overdue.slice(0, ui.showAllOverdue ? overdue.length : 30).map((it) => taskRow(ctx, it, { showDate: true, onMoveToday: () => ctx.actions.move(it.task.id, it.date, ctx.today) }))),
+    overdue.length > 30 && !ui.showAllOverdue ? h('button', { class: 'btn btn-ghost btn-block btn-sm', onClick: () => ctx.setAgenda({ showAllOverdue: true }) }, `Ver las ${overdue.length} atrasadas`) : null) : null;
 
   const quick = quickStrip(ctx, ui.date);
   if (ui.layout === 'hours') return h('div', { class: 'day-view' }, summary, quick, overdueBlock, hoursView(ctx, items));

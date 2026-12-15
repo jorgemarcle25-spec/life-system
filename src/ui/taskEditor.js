@@ -27,6 +27,7 @@ export function openTaskEditor(ctx, task, defaults = {}) {
         duration: null, due: null, recurrence: { type: 'none', interval: 1, days: [], until: null }, subtasks: [], goalId: defaults.goalId || null, bossId: defaults.bossId || null,
       };
   if (quick) Object.assign(d, JSON.parse(JSON.stringify(quick)), { subtasks: quick.subtasks.map((title) => ({ id: uid(), title })) });
+  if (!task && defaults.preset) Object.assign(d, JSON.parse(JSON.stringify(defaults.preset)));
   if (quickMode) { d.xp = d.xp || 0; d.description = d.description || ''; d.notes = d.notes || ''; }
   d.recurrence = { type: 'none', interval: 1, days: [], until: null, ...d.recurrence };
   const table = state.settings.progression.difficultyXp;

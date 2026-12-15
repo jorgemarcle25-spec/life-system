@@ -5,6 +5,8 @@ const KEY = 'lifesystem.state.v1';
 const BACKUPS_KEY = 'lifesystem.backups.v1';
 const MAX_UNDO = 50;
 const MAX_BACKUPS = 7;
+// Presupuesto (en caracteres) para datos + copias: Safari limita localStorage a ~5 MB.
+export const STORAGE_BUDGET = 2_400_000;
 
 export function createStore(storage = globalThis.localStorage, { now = () => new Date(), afterMutate = null } = {}) {
   let state;
@@ -22,14 +24,21 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
     lastError = 'No se pudieron leer los datos guardados. Se ha creado una copia del archivo dañado.';
   }
 
+  // Guardar los datos siempre tiene prioridad sobre las copias locales:
+  // si no cabe, se liberan copias antiguas y se reintenta.
   function persist() {
+    const data = JSON.stringify(state);
+    try { storage.setItem(KEY, data); return true; } catch {}
     try {
-      storage.setItem(KEY, JSON.stringify(state));
-      return true;
-    } catch (e) {
-      lastError = 'No se pudo guardar: el almacenamiento del dispositivo está lleno.';
-      return false;
-    }
+      const list = JSON.parse(storage.getItem(BACKUPS_KEY) || '[]');
+      while (list.length) {
+        list.pop();
+        try { list.length ? storage.setItem(BACKUPS_KEY, JSON.stringify(list)) : storage.removeItem(BACKUPS_KEY); } catch {}
+        try { storage.setItem(KEY, data); lastError = 'Espacio casi lleno: se han borrado copias locales antiguas. Exporta tus datos desde Perfil.'; return true; } catch {}
+      }
+    } catch {}
+    lastError = 'No se pudo guardar: el almacenamiento del dispositivo está lleno. Exporta tus datos desde Perfil.';
+    return false;
   }
 
   const notify = (meta) => listeners.forEach((fn) => fn(state, meta));
@@ -91,8 +100,11 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
     },
     createBackup(reason = 'manual') {
       const list = this.listBackups();
-      list.unshift({ id: String(now().getTime()), at: now().toISOString(), reason, data: JSON.stringify(state) });
+      const data = JSON.stringify(state);
+      list.unshift({ id: String(now().getTime()), at: now().toISOString(), reason, data });
       while (list.length > MAX_BACKUPS) list.pop();
+      // Sólo las copias que quepan en el presupuesto junto a los datos (al menos la más reciente).
+      while (list.length > 1 && data.length + list.reduce((a, b) => a + b.data.length, 0) > STORAGE_BUDGET) list.pop();
       try { storage.setItem(BACKUPS_KEY, JSON.stringify(list)); return true; } catch {
         // Si no cabe, conserva sólo la más reciente.
         try { storage.setItem(BACKUPS_KEY, JSON.stringify(list.slice(0, 1))); return true; } catch { return false; }
@@ -109,6 +121,12 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
       this.replace(JSON.parse(b.data), 'restore');
     },
     deleteBackups() { storage.removeItem(BACKUPS_KEY); },
+    /** Uso aproximado del almacenamiento local (caracteres). */
+    usage() {
+      const d = (storage.getItem(KEY) || '').length;
+      const b = (storage.getItem(BACKUPS_KEY) || '').length;
+      return { data: d, backups: b, total: d + b, budget: STORAGE_BUDGET };
+    },
   };
 }
 

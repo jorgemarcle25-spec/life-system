@@ -13,6 +13,7 @@ import { startReminders, updateBadge } from './ui/reminders.js';
 import { guard, watchRelock } from './ui/lock.js';
 import { openJournalEditor } from './ui/journalSheets.js';
 import { openGlance } from './ui/glance.js';
+import { openAssistant } from './ui/assistantView.js';
 import { enableDrag } from './ui/components.js';
 import { openTaskEditor } from './ui/taskEditor.js';
 import { homeView } from './ui/views/home.js';
@@ -320,6 +321,7 @@ guard().then(() => {
     if (go === 'new') actions.openEditor(null, { date: currentDay });
     else if (go === 'journal') openJournalEditor(ctx, currentDay);
     else if (go === 'glance') openGlance(ctx);
+    else if (go === 'assistant') openAssistant(ctx, { focus: true });
     else if (TABS.some((t) => t.id === go)) ctx.go(go);
   }, 250);
 });

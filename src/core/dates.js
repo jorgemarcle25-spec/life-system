@@ -92,9 +92,19 @@ export function fmtDuration(min) {
 
 const LOCALE = 'es-ES';
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-export const fmtLong = (s) => cap(fromISO(s).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }));
-export const fmtShort = (s) => fromISO(s).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
-export const fmtMonth = (s) => cap(fromISO(s).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }));
-export const fmtWeekdayShort = (s) => cap(fromISO(s).toLocaleDateString(LOCALE, { weekday: 'short' }).replace('.', ''));
+// Formateadores reutilizados y memorizados: toLocaleDateString crea uno nuevo en cada llamada.
+const memoFmt = (opts, post = (x) => x) => {
+  const f = new Intl.DateTimeFormat(LOCALE, opts);
+  const cache = new Map();
+  return (s) => {
+    let v = cache.get(s);
+    if (v === undefined) { v = post(f.format(fromISO(s))); if (cache.size > 2000) cache.clear(); cache.set(s, v); }
+    return v;
+  };
+};
+export const fmtLong = memoFmt({ weekday: 'long', day: 'numeric', month: 'long' }, cap);
+export const fmtShort = memoFmt({ day: 'numeric', month: 'short' });
+export const fmtMonth = memoFmt({ month: 'long', year: 'numeric' }, cap);
+export const fmtWeekdayShort = memoFmt({ weekday: 'short' }, (x) => cap(x.replace('.', '')));
 export const WEEKDAY_LETTERS = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
 export const WEEKDAY_NAMES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];

@@ -4,6 +4,8 @@ import { openReviewHistory } from '../reviewFlow.js';
 import { openReminderSettings } from '../reminders.js';
 import { openLockSettings, getLock } from '../lock.js';
 import { openGlance } from '../glance.js';
+import { openAssistant, openAISettings } from '../assistantView.js';
+import { getAI } from '../ai.js';
 import { journalStats } from '../../core/journal.js';
 import { ACHIEVEMENTS } from '../../core/achievements.js';
 import { h, icon, fmtNum, openSheet, field, confirmDialog, choose, haptic, download, pickFile } from '../dom.js';
@@ -57,7 +59,9 @@ export function profileView(ctx) {
   const ritual = card('Reflexión y rituales', null, h('div', { class: 'list' },
     row('book', 'Diario', js.total ? `${js.total} ${js.total === 1 ? 'entrada' : 'entradas'} · racha ${js.current} d` : `Escribe cada día · +${prog.journalXp} XP`, () => openJournal(ctx)),
     row('chart', 'Revisiones semanales', reviews.length ? `${reviews.length} hechas · última nota ${reviews.sort((a, b) => b.weekStart.localeCompare(a.weekStart))[0].grade}` : `Informe con nota S–D · +${prog.reviewXp} XP`, () => openReviewHistory(ctx)),
-    row('widget', 'Vista rápida', 'Tu día de un vistazo, estilo widget', () => openGlance(ctx))));
+    row('widget', 'Vista rápida', 'Tu día de un vistazo, estilo widget', () => openGlance(ctx)),
+    row('sparkle', 'Asistente del Sistema', 'Sugerencias y misiones en lenguaje natural · sin internet', () => openAssistant(ctx)),
+    row('sparkle', 'Asistente con IA (opcional)', getAI().enabled && getAI().apiKey ? 'Activado · Claude' : 'Desactivado · no se envía nada', () => openAISettings(ctx))));
 
   const device = card('iPhone', null, h('div', { class: 'list' },
     row('bell', 'Recordatorios', rem.enabled ? `Activados · ${rem.before} min antes · cierre ${rem.dailyTime}` : 'Desactivados · exportar al Calendario', () => openReminderSettings(ctx)),
@@ -68,7 +72,7 @@ export function profileView(ctx) {
     row('bolt', 'Progresión y experiencia', `Base ${prog.xpBase} · exponente ${prog.xpExponent} · ${prog.xpPerGold} XP = 1 Gold`, () => progressionSettings(ctx)),
     row('calendar', 'Agenda', `Semana desde el ${state.settings.weekStart === 1 ? 'lunes' : 'domingo'} · atrasadas: ${state.settings.rollover === 'auto' ? 'automático' : 'manual'}`, () => agendaSettings(ctx)),
     row('sparkle', 'Experiencia de uso', `Vibración ${state.settings.haptics ? 'activada' : 'desactivada'} · animaciones ${state.settings.animations ? 'activadas' : 'reducidas'}`, () => uxSettings(ctx)),
-    row('database', 'Datos y copias de seguridad', 'Exportar, importar, restaurar, borrar', () => dataSettings(ctx)),
+    row('database', 'Datos y copias de seguridad', (() => { const u = ctx.store.usage(); const pct = Math.round((u.total / u.budget) * 100); return `${(u.total / 1024).toFixed(0)} KB en el dispositivo${pct >= 70 ? ` · ${pct}% del espacio: exporta una copia` : ''} · exportar, importar, restaurar`; })(), () => dataSettings(ctx)),
     row('phone', 'Instalar en el iPhone', 'Pantalla de inicio y uso sin conexión', () => installInfo(ctx))));
 
   return h('div', { class: 'view view-profile' },
@@ -282,7 +286,7 @@ function dataSettings(ctx) {
             const second = await choose({ title: 'Confirmación final', message: 'Antes de borrar se guardará una copia en el dispositivo por si cambias de opinión.', options: [{ id: 'wipe', label: 'Eliminar todo definitivamente', danger: true }] });
             if (second !== 'wipe') return;
             ctx.store.createBackup('antes de borrar');
-            ctx.store.reset();
+            ctx.store.reset(); try { localStorage.removeItem('lifesystem.ai.v1'); localStorage.removeItem('lifesystem.notified.v1'); } catch {}
             sheet.close();
             ctx.notify('Todos los datos se han eliminado', true);
           } }, icon('trash', 16), 'Eliminar todos los datos')));

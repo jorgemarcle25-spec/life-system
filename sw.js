@@ -1,5 +1,5 @@
 // Service worker: funcionamiento sin conexión (cache-first con actualización en segundo plano).
-const CACHE = 'life-system-v4';
+const CACHE = 'life-system-v5';
 const ASSETS = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './icons/icon.svg', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png',
@@ -7,11 +7,12 @@ const ASSETS = [
   './src/core/dates.js', './src/core/recurrence.js', './src/core/progression.js', './src/core/model.js', './src/core/engine.js', './src/core/store.js',
   './src/core/goals.js', './src/core/habits.js', './src/core/stats.js', './src/core/streaks.js', './src/core/quick.js',
   './src/core/bosses.js', './src/core/shop.js', './src/core/achievements.js',
-  './src/core/journal.js', './src/core/review.js', './src/core/ics.js',
+  './src/core/journal.js', './src/core/review.js', './src/core/ics.js', './src/core/activity.js', './src/core/assistant.js',
   './src/ui/dom.js', './src/ui/fx.js', './src/ui/components.js', './src/ui/charts.js', './src/ui/taskEditor.js',
   './src/ui/goalSheets.js', './src/ui/habitSheets.js', './src/ui/quickSheets.js', './src/ui/streakCard.js',
   './src/ui/bossSheets.js', './src/ui/shopSheets.js', './src/ui/achievementsView.js',
   './src/ui/journalSheets.js', './src/ui/reviewFlow.js', './src/ui/reminders.js', './src/ui/lock.js', './src/ui/glance.js',
+  './src/ui/activitySheets.js', './src/ui/assistantView.js', './src/ui/ai.js',
   './src/ui/views/home.js', './src/ui/views/agenda.js', './src/ui/views/goals.js', './src/ui/views/progress.js', './src/ui/views/profile.js',
 ];
 

@@ -17,6 +17,8 @@ import { ACHIEVEMENTS } from '../../core/achievements.js';
 import { journalCard } from '../journalSheets.js';
 import { reviewCard, focusCard } from '../reviewFlow.js';
 import { openGlance } from '../glance.js';
+import { activityCard } from '../activitySheets.js';
+import { assistantButton } from '../assistantView.js';
 
 const SYSTEM_MESSAGES = [
   'Misiones diarias disponibles. La recompensa espera a quien actúa.',
@@ -71,7 +73,7 @@ export function homeView(ctx) {
   typewriter(msgText, msg);
   const top = h('header', { class: 'home-top' },
     h('div', null, h('div', { class: 'home-greet' }, greeting()), h('div', { class: 'home-date' }, fmtLong(today))),
-    h('button', { class: 'icon-btn glance-btn', 'aria-label': 'Vista rápida', onClick: () => openGlance(ctx) }, icon('widget', 22)));
+    h('div', { class: 'home-actions' }, assistantButton(ctx), h('button', { class: 'icon-btn glance-btn', 'aria-label': 'Vista rápida', onClick: () => openGlance(ctx) }, icon('widget', 22))));
   const sysMsg = h('div', { class: 'sys-msg' }, h('span', { class: 'sys-msg-tag' }, 'SISTEMA'), msgText);
 
   // ── Cabecera del jugador ──
@@ -176,18 +178,7 @@ export function homeView(ctx) {
         h('div', { class: 'task-xp' }, fmtNum(t.xp), h('small', null, 'XP')));
     }))) : null;
 
-  // ── Actividad reciente (datos reales del registro) ──
-  const recent = Object.values(state.completions).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5);
-  const recentCard = recent.length ? card('Actividad reciente', null,
-    h('div', { class: 'recent' }, recent.map((c) => {
-      const cat = state.categories.find((x) => x.id === c.categoryId);
-      const ago = diffDays(today, c.day);
-      return h('div', { class: 'recent-row' },
-        h('span', { class: 'recent-icon' }, cat ? cat.icon : '✦'),
-        h('span', { class: 'recent-title' }, c.title),
-        h('span', { class: 'muted small' }, ago === 0 ? 'hoy' : ago === 1 ? 'ayer' : `hace ${ago} d`),
-        h('span', { class: 'recent-xp' }, `+${fmtNum(c.xp)}`));
-    }))) : null;
+  const recentCard = activityCard(ctx);
 
   return h('div', { class: 'view view-home' }, top, sysMsg, hero, reviewCard(ctx), todayCard, focusCard(ctx), streakCard(ctx), bossBlock, habitsCard, journalCard(ctx), goalsCard, weekCard, upcomingCard, attrCard, recentCard);
 }

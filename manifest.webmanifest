@@ -29,9 +29,9 @@
   ],
   "shortcuts": [
     {
-      "name": "Nueva misión",
+      "name": "Nueva misión con el asistente",
       "short_name": "Nueva misión",
-      "url": "./?go=new",
+      "url": "./?go=assistant",
       "icons": [
         {
           "src": "icons/icon-192.png",
