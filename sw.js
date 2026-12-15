@@ -1,5 +1,5 @@
 // Service worker: funcionamiento sin conexión (cache-first con actualización en segundo plano).
-const CACHE = 'life-system-v6';
+const CACHE = 'life-system-v7';
 const ASSETS = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './icons/icon.svg', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png',

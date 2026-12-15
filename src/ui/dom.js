@@ -209,7 +209,12 @@ export async function confirmDialog({ title, message, confirmLabel = 'Confirmar'
 }
 
 /** Campo de formulario con etiqueta. */
-export const field = (label, control, hint) => h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), control, hint && h('span', { class: 'field-hint' }, hint));
+// Sólo se usa <label> cuando el control es un campo de formulario. Con grupos de
+// botones (ánimo, dificultad...) Safari en iPhone reenvía el toque al primer botón
+// de la etiqueta y pisa la elección, así que van en un <div role="group">.
+const isFormControl = (el) => el instanceof Element && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName);
+export const field = (label, control, hint) => h(isFormControl(control) ? 'label' : 'div', { class: 'field', role: isFormControl(control) ? null : 'group', 'aria-label': isFormControl(control) ? null : (typeof label === 'string' ? label : null) },
+  h('span', { class: 'field-label' }, label), control, hint && h('span', { class: 'field-hint' }, hint));
 
 /** Grupo de chips de selección única. */
 export function chipGroup(options, value, onChange, { allowNone = false, className = '' } = {}) {

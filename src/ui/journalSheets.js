@@ -44,14 +44,17 @@ export function openJournalEditor(ctx, date, preset = {}) {
     className: 'sheet-tall sheet-journal',
     render(body, sheet) {
       const err = h('div', { class: 'form-errors', role: 'alert' });
-      let moodBox;
+      // El selector se actualiza en su sitio (sin reconstruirlo) para que el toque no se pierda.
       const paintMood = () => {
         const m = J.moodOf(d.mood);
         sheet.panel && sheet.panel.style.setProperty('--mc', m ? m.color : 'var(--accent)');
-        const next = moodPicker(d.mood, (v) => { d.mood = v; paintMood(); });
-        moodBox ? moodBox.replaceWith(next) : null;
-        moodBox = next;
+        moodBox.querySelectorAll('.mood-btn').forEach((b, i) => {
+          const on = J.MOODS[i].v === d.mood;
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-checked', String(on));
+        });
       };
+      const moodBox = moodPicker(d.mood, (v) => { d.mood = v; paintMood(); });
       paintMood();
       const energy = h('div', { class: 'energy' }, [1, 2, 3, 4, 5].map((v) => h('button', { type: 'button', class: `energy-dot ${d.energy && v <= d.energy ? 'on' : ''}`, 'aria-label': `Energía ${v} de 5`, onClick: () => {
         d.energy = d.energy === v ? null : v; haptic();
