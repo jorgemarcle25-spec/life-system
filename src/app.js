@@ -35,7 +35,7 @@ const TABS = [
 ];
 
 const UI_KEY = 'lifesystem.ui.v1';
-const store = createStore(undefined, { afterMutate: (s) => ({ streak: syncStreaks(s, todayISO()), challenges: syncChallenges(s, todayISO()), achievements: syncAchievements(s, todayISO()) }) });
+const store = createStore(undefined, { persistDelay: 400, onError: (msg) => toast(msg, { tone: 'error', timeout: 8000 }), afterMutate: (s) => ({ streak: syncStreaks(s, todayISO()), challenges: syncChallenges(s, todayISO()), achievements: syncAchievements(s, todayISO()) }) });
 const app = document.getElementById('app');
 
 // Estado de interfaz (no forma parte de los datos del jugador)
@@ -320,7 +320,9 @@ function startOfDay() {
   store.autoBackup();
 }
 
-document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDayChange(); });
+// Guardar al instante cuando la app pasa a segundo plano o se cierra.
+document.addEventListener('visibilitychange', () => { if (document.hidden) store.flush(); else checkDayChange(); });
+window.addEventListener('pagehide', () => store.flush());
 setInterval(checkDayChange, 60 * 1000);
 
 document.addEventListener('keydown', (e) => {

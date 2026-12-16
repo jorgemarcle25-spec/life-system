@@ -6,6 +6,23 @@ import { deleteReview } from './review.js';
 export const activityList = (state, { includeHidden = false } = {}) =>
   Object.values(state.completions).filter((c) => includeHidden || !c.hidden).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
 
+/** Los `n` registros más recientes sin ordenar todo el historial (una sola pasada). */
+export function recentActivity(state, n = 5) {
+  const top = [];
+  let total = 0;
+  for (const c of Object.values(state.completions)) {
+    total++;
+    if (c.hidden) continue;
+    const at = c.at || '';
+    if (top.length === n && at <= (top[n - 1].at || '')) continue;
+    let i = top.length;
+    while (i > 0 && (top[i - 1].at || '') < at) i--;
+    top.splice(i, 0, c);
+    if (top.length > n) top.pop();
+  }
+  return { recent: top, total };
+}
+
 /** ¿Se puede retirar la XP de este registro sin dejar datos incoherentes? */
 export function canRemove(state, c) {
   if (!c) return false;

@@ -62,7 +62,7 @@ test('retos: los tres cumplidos dan la bonificación y se pueden desactivar', ()
     const t = E.addTask(s, { title: `X${i}`, date: day, difficulty: 'hard', priority: 'high', duration: 30, categoryId: cats[i % 3] });
     E.setComplete(s, t.id, day, true, new Date(day + 'T08:00:00'));
   }
-  s.journal[day] = { mood: 4, text: 'hola' };
+  s.journal[day] = { mood: 4, text: 'hoy ha sido un buen día', gratitude: [] };
   const st = C.challengeStatus(s, day);
   assert.equal(st.allDone, true, JSON.stringify(st.list));
   const r = C.syncChallenges(s, day);
@@ -71,4 +71,33 @@ test('retos: los tres cumplidos dan la bonificación y se pueden desactivar', ()
   const s2 = emptyState();
   s2.settings.challenges = false;
   assert.equal(C.syncChallenges(s2, day), null);
+});
+
+import { createStore, memoryStorage } from '../src/core/store.js';
+test('store: guardado diferido, flush y aviso de error', async () => {
+  const mem = memoryStorage();
+  const errors = [];
+  const st = createStore(mem, { persistDelay: 30, onError: (m) => errors.push(m) });
+  st.commit('a', (s) => { s.player.name = 'Ana'; });
+  st.commit('b', (s) => { s.player.name = 'Bea'; });
+  assert.equal(mem.getItem('lifesystem.state.v1'), null, 'aún no se ha escrito');
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(JSON.parse(mem.getItem('lifesystem.state.v1')).player.name, 'Bea');
+  st.commit('c', (s) => { s.player.name = 'Cris'; });
+  st.flush();
+  assert.equal(JSON.parse(mem.getItem('lifesystem.state.v1')).player.name, 'Cris');
+  // Almacenamiento lleno: el error llega por onError
+  mem.setItem = () => { throw new Error('QuotaExceeded'); };
+  st.commit('d', (s) => { s.player.name = 'Dani'; });
+  st.flush();
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /lleno/);
+});
+
+test('actividad: recentActivity coincide con ordenar todo', () => {
+  const s = emptyState();
+  for (let i = 0; i < 40; i++) s.completions['k' + i] = { key: 'k' + i, at: new Date(2026, 0, 1 + ((i * 17) % 40)).toISOString(), xp: 1, hidden: i % 7 === 0 };
+  const a = Act.recentActivity(s, 5).recent.map((c) => c.key);
+  const b = Act.activityList(s).slice(0, 5).map((c) => c.key);
+  assert.deepEqual(a, b);
 });

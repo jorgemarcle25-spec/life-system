@@ -19,8 +19,14 @@ function applyWithUndo(ctx, label, ops) {
 }
 
 /** Botón de Inicio: muestra cuántas sugerencias hay. */
+// Las sugerencias sólo cambian con los datos o con el paso del tiempo: se cachean
+// por versión del almacén y por franja de 5 minutos.
+let badgeCache = { key: null, list: [] };
 export function assistantButton(ctx) {
-  const n = A.analyze(ctx.state, ctx.today).filter((x) => !dismissed.has(x.id)).length;
+  const now = new Date();
+  const key = `${ctx.store.rev()}|${ctx.today}|${Math.floor((now.getHours() * 60 + now.getMinutes()) / 5)}`;
+  if (badgeCache.key !== key) badgeCache = { key, list: A.analyze(ctx.state, ctx.today, now) };
+  const n = badgeCache.list.filter((x) => !dismissed.has(x.id)).length;
   return h('button', { class: 'icon-btn glance-btn assist-btn', 'aria-label': `Asistente del Sistema${n ? `, ${n} sugerencias` : ''}`, onClick: () => openAssistant(ctx) },
     icon('sparkle', 22), n ? h('span', { class: 'assist-badge' }, String(n)) : null);
 }

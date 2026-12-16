@@ -256,7 +256,7 @@ function dataSettings(ctx) {
       const paint = () => {
         const backups = ctx.store.listBackups();
         const st = ctx.store.get();
-        const stamp = new Date().toISOString().slice(0, 10);
+        const stamp = ctx.today;
         body.replaceChildren(h('div', { class: 'form' },
           h('p', { class: 'hint' }, 'Todo se guarda automáticamente en este dispositivo. Exporta una copia de vez en cuando y guárdala en Archivos o iCloud Drive.'),
           h('div', { class: 'list' },

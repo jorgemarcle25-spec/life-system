@@ -30,7 +30,12 @@ export function journalCard(ctx) {
           st.current > 1 ? h('span', { class: 'journal-streak' }, `📓 ${st.current}`) : null)
       : h('div', { class: 'journal-prompt' },
           h('div', { class: 'journal-q' }, e && e.mood ? J.promptFor(today) : '¿Cómo te sientes hoy?'),
-          moodPicker(e ? e.mood : null, (v) => openJournalEditor(ctx, today, { mood: v }), { size: 'sm' }),
+          moodPicker(e ? e.mood : null, (v) => {
+            // El ánimo se guarda al momento; luego se abre el diario por si quieres escribir.
+            const cur = ctx.store.get().journal[today];
+            try { ctx.store.commit('Ánimo del día', (s) => J.saveEntry(s, today, { ...(cur || {}), mood: v }, today)); } catch {}
+            openJournalEditor(ctx, today);
+          }, { size: 'sm' }),
           h('div', { class: 'muted small' }, `Escribe unas líneas y gana +${xp} XP`)));
 }
 
@@ -73,7 +78,7 @@ export function openJournalEditor(ctx, date, preset = {}) {
           h('input', { class: 'input input-bare', value: g, maxlength: '200', placeholder: ['Algo pequeño…', 'Alguien…', 'Algo de ti…'][i], onInput: (e) => (d.gratitude[i] = e.target.value) }))))),
         field('Etiquetas', tagsInput),
         h('div', { class: 'form-actions' },
-          h('button', { class: 'btn btn-primary btn-block btn-lg', onClick: save }, prev ? 'Guardar' : `Guardar entrada`),
+          h('button', { class: 'btn btn-primary btn-block btn-lg', onClick: save }, prev && J.isRewarded(prev) ? 'Guardar' : 'Guardar entrada'),
           prev ? h('button', { class: 'btn btn-ghost btn-danger-text btn-block', onClick: async () => {
             const ok = await choose({ title: 'Eliminar entrada', message: 'Se retirará la XP de esta entrada. Puedes deshacerlo.', options: [{ id: 'ok', label: 'Eliminar', danger: true }] });
             if (!ok) return;

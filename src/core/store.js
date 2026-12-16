@@ -8,8 +8,10 @@ const MAX_BACKUPS = 7;
 // Presupuesto (en caracteres) para datos + copias: Safari limita localStorage a ~5 MB.
 export const STORAGE_BUDGET = 2_400_000;
 
-export function createStore(storage = globalThis.localStorage, { now = () => new Date(), afterMutate = null } = {}) {
+export function createStore(storage = globalThis.localStorage, { now = () => new Date(), afterMutate = null, persistDelay = 0, onError = null } = {}) {
   let state;
+  let saveTimer = null;
+  let rev = 0; // aumenta con cada cambio: sirve para cachear cálculos derivados
   const undoStack = [];
   const listeners = new Set();
   let lastError = null;
@@ -41,11 +43,28 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
     return false;
   }
 
-  const notify = (meta) => listeners.forEach((fn) => fn(state, meta));
+  // Guardado diferido: varios cambios seguidos se escriben una sola vez y la
+  // interfaz responde antes. `flush()` fuerza la escritura (al salir de la app).
+  function save() {
+    if (persistDelay <= 0) return report(persist());
+    if (saveTimer) return;
+    saveTimer = setTimeout(flush, persistDelay);
+  }
+  function flush() {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+    report(persist());
+  }
+  function report() {
+    if (lastError && onError) { const e = lastError; lastError = null; onError(e); }
+  }
+
+  const notify = (meta) => { rev++; listeners.forEach((fn) => fn(state, meta)); };
 
   return {
     get: () => state,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    flush,
+    rev: () => rev,
     takeError() { const e = lastError; lastError = null; return e; },
 
     /**
@@ -66,7 +85,7 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
       }
       undoStack.push({ label, snapshot });
       if (undoStack.length > MAX_UNDO) undoStack.shift();
-      persist();
+      save();
       notify({ label, extra });
       return result;
     },
@@ -77,7 +96,7 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
       const entry = undoStack.pop();
       if (!entry) return null;
       state = JSON.parse(entry.snapshot);
-      persist();
+      save();
       notify({ label: 'undo', undone: entry.label });
       return entry.label;
     },
@@ -86,7 +105,7 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
     replace(next, label = 'replace') {
       undoStack.push({ label, snapshot: JSON.stringify(state) });
       state = migrate(next);
-      persist();
+      flush();
       notify({ label });
     },
 
@@ -99,6 +118,7 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
       try { return JSON.parse(storage.getItem(BACKUPS_KEY) || '[]'); } catch { return []; }
     },
     createBackup(reason = 'manual') {
+      flush();
       const list = this.listBackups();
       const data = JSON.stringify(state);
       list.unshift({ id: String(now().getTime()), at: now().toISOString(), reason, data });
@@ -123,6 +143,7 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
     deleteBackups() { storage.removeItem(BACKUPS_KEY); },
     /** Uso aproximado del almacenamiento local (caracteres). */
     usage() {
+      flush();
       const d = (storage.getItem(KEY) || '').length;
       const b = (storage.getItem(BACKUPS_KEY) || '').length;
       return { data: d, backups: b, total: d + b, budget: STORAGE_BUDGET };

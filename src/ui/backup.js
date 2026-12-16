@@ -12,7 +12,7 @@ export const lastExport = () => read().lastExport || null;
 
 export function exportBackup(ctx) {
   const st = ctx.store.get();
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = ctx.today;
   download(`life-system-${stamp}.json`, JSON.stringify({ app: 'life-system', exportedAt: new Date().toISOString(), data: st }, null, 2));
   write({ ...read(), lastExport: ctx.today, snoozeUntil: null });
   ctx.notify('Copia exportada · guárdala en Archivos o iCloud Drive');

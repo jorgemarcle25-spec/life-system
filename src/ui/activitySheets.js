@@ -25,9 +25,8 @@ export function activityRow(ctx, c) {
 }
 
 export function activityCard(ctx) {
-  const all = A.activityList(ctx.state, { includeHidden: true });
-  if (!all.length) return null;
-  const recent = A.activityList(ctx.state).slice(0, 5);
+  const { recent, total } = A.recentActivity(ctx.state, 5);
+  if (!total) return null;
   return card('Actividad reciente', h('button', { class: 'link-btn', onClick: () => openActivityLog(ctx) }, 'Ver todo', icon('chevronR', 14)),
     recent.length ? h('div', { class: 'recent' }, recent.map((c) => activityRow(ctx, c)))
       : h('p', { class: 'muted small', style: { margin: 0 } }, 'Has ocultado toda la actividad reciente.'),
