@@ -44,7 +44,6 @@ export function checkReminders(ctx) {
     markSent(`daily@${today}`, today);
     const done = items.filter((i) => i.done).length;
     const parts = [items.length ? `${done} de ${items.length} misiones completadas.` : 'Hoy no tenías misiones.'];
-    if (r.journal && !state.journal[today]) parts.push(`Escribe tu diario (+${state.settings.progression.journalXp} XP).`);
     show(done === items.length && items.length ? '🔥 Día perfecto' : '🌙 Cierre del día', parts.join(' '), 'daily');
   }
   if (r.review && dow(today) === 0 && now.getHours() >= 18) {
@@ -95,8 +94,7 @@ export function openReminderSettings(ctx) {
           h('div', { class: `form ${r.enabled ? '' : 'is-disabled'}` },
             field('Aviso antes de cada misión con hora', h('select', { class: 'input', onChange: (e) => set({ before: Number(e.target.value) }) },
               [0, 5, 10, 15, 30, 60].map((m) => h('option', { value: String(m), selected: m === r.before ? true : null }, m ? `${m} minutos antes` : 'A la hora exacta')))),
-            field('Cierre del día', h('input', { class: 'input', type: 'time', value: r.dailyTime || '', onChange: (e) => set({ dailyTime: e.target.value || null }) }), 'Resumen de tus misiones y recordatorio del diario.'),
-            sw('Recordar el diario en el cierre del día', 'journal'),
+            field('Cierre del día', h('input', { class: 'input', type: 'time', value: r.dailyTime || '', onChange: (e) => set({ dailyTime: e.target.value || null }) }), 'Resumen de tus misiones pendientes del día.'),
             sw('Avisar del informe semanal (domingo por la tarde)', 'review'),
             h('button', { class: 'btn btn-ghost btn-block', onClick: () => { show('🔔 Prueba del Sistema', 'Así se verán tus recordatorios.', 'test'); haptic(); } }, 'Enviar una notificación de prueba')),
           sw('Número de misiones pendientes en el icono', 'badge', 'Funciona con la app añadida a la pantalla de inicio.'),

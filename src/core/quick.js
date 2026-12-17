@@ -83,3 +83,34 @@ export function quickUsedOn(state, date) {
   for (const t of state.tasks) if (t.quickId && t.date === date && t.recurrence.type === 'none') out[t.quickId] = (out[t.quickId] || 0) + 1;
   return out;
 }
+
+/** Convierte la misión rápida en una misión que se repite todos los días desde `date`. */
+export function useQuickDaily(state, id, date) {
+  const q = state.quickMissions.find((x) => x.id === id);
+  if (!q) throw new Error('La misión rápida no existe.');
+  if (quickDailyIds(state).has(id)) throw new Error(`«${q.title}» ya se repite todos los días.`);
+  const input = { ...taskInput(q, date), type: 'recurring', recurrence: { type: 'daily', interval: 1, days: [], until: null } };
+  const t = addTask(state, input);
+  q.uses = (q.uses || 0) + 1;
+  q.lastUsed = date;
+  return t;
+}
+
+/** Misiones rápidas que ya tienen una serie diaria activa. */
+export function quickDailyIds(state) {
+  const out = new Set();
+  for (const t of state.tasks) if (t.quickId && t.recurrence.type === 'daily' && !t.recurrence.until) out.add(t.quickId);
+  return out;
+}
+
+/** Busca por título (sin tildes ni mayúsculas) y ordena por uso. */
+const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export function searchQuick(state, query) {
+  const q = norm(query).trim();
+  const words = q.split(/\s+/).filter(Boolean);
+  return state.quickMissions
+    .map((m, i) => ({ m, i, t: norm(m.title) }))
+    .filter(({ t }) => words.every((w) => t.includes(w)))
+    .sort((a, b) => (q ? Number(!b.t.startsWith(q)) - Number(!a.t.startsWith(q)) : 0) || (b.m.uses || 0) - (a.m.uses || 0) || a.i - b.i)
+    .map(({ m }) => m);
+}

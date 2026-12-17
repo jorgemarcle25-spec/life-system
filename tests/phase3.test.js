@@ -10,21 +10,20 @@ import { syncAchievements, achievementList, achievementStats, ACHIEVEMENTS } fro
 const T = '2026-12-15';
 const at = (h = 10) => new Date(`${T}T${String(h).padStart(2, '0')}:00:00`);
 
-test('Boss: las misiones vinculadas le quitan vida y el golpe final da la recompensa', () => {
+test('Boss: las misiones vinculadas le quitan tanta vida como XP y el golpe final da la recompensa', () => {
   const s = emptyState();
   assert.throws(() => B.addBoss(s, { name: '' }), /nombre/);
-  const b = B.addBoss(s, { name: 'Dragón del Examen', tier: 'elite', categoryId: 'cat-knowledge' });
+  const b = B.addBoss(s, { name: 'Dragón del Examen', tier: 'elite', categoryId: 'cat-knowledge', hpMax: 150 });
   assert.equal(b.xp, 500);
   let st = B.bossStatus(s, b);
-  assert.equal(st.hp, 1000);
-  assert.equal(st.ready, false, 'sin misiones no se puede derrotar');
+  assert.equal(st.hp, 150);
+  assert.equal(st.ready, false);
   const t1 = E.addTask(s, { title: 'Tema 1', date: T, difficulty: 'normal', bossId: b.id });
   const t2 = E.addTask(s, { title: 'Tema 2', date: T, difficulty: 'hard', bossId: b.id });
   assert.throws(() => E.addTask(s, { title: 'x', date: T, bossId: 'nope' }), /Boss/);
   E.setComplete(s, t1.id, T, true, at());
   st = B.bossStatus(s, b);
-  assert.equal(Math.round(st.pct * 150), 50);
-  assert.equal(st.hp, Math.round(1000 * (100 / 150)));
+  assert.equal(st.hp, 100, '50 XP = 50 de daño');
   assert.equal(st.hits.length, 1);
   assert.throws(() => B.defeatBoss(s, b.id), /quedan/);
   E.setComplete(s, t2.id, T, true, at());
@@ -40,6 +39,60 @@ test('Boss: las misiones vinculadas le quitan vida y el golpe final da la recomp
   B.deleteBoss(s, b.id);
   assert.equal(s.tasks.find((t) => t.id === t1.id).bossId, null);
   assert.equal(E.totalXp(s), xp + 500, 'la XP ganada se conserva');
+});
+
+test('Boss: una misión que se repite le golpea cada día; la vida por defecto es la del nivel', () => {
+  const s = emptyState();
+  const b = B.addBoss(s, { name: 'Gólem', tier: 'boss' });
+  assert.equal(b.hpMax, 2500);
+  const t = E.addTask(s, { title: 'Correr', date: T, type: 'recurring', recurrence: { type: 'daily' }, bossId: b.id, xp: 100, xpManual: true });
+  for (let i = 0; i < 3; i++) { const d = `2026-12-${15 + i}`; E.setComplete(s, t.id, d, true, new Date(`${d}T10:00:00`)); }
+  const st = B.bossStatus(s, b);
+  assert.equal(st.damage, 300);
+  assert.equal(st.hp, 2200);
+});
+
+test('Boss antiguo (sin vida propia) mantiene el modelo de porcentaje', () => {
+  const s = emptyState();
+  const b = B.addBoss(s, { name: 'Viejo', tier: 'elite' });
+  s.bosses[0].hpMax = null;
+  const t1 = E.addTask(s, { title: 'A', date: T, difficulty: 'normal', bossId: b.id });
+  E.addTask(s, { title: 'B', date: T, difficulty: 'hard', bossId: b.id });
+  E.setComplete(s, t1.id, T, true, at());
+  assert.equal(B.bossStatus(s, s.bosses[0]).hp, Math.round(1000 * (100 / 150)));
+});
+
+test('Boss semanal: aparece solo, recibe daño de todo, cae o escapa al terminar su semana', () => {
+  const s = emptyState();
+  assert.equal(B.bossesNeedSync(s, T), true);
+  const r = B.syncBosses(s, T);
+  const w = r.spawned;
+  assert.ok(w && w.auto && w.scope === 'all' && w.hpMax >= 400);
+  assert.equal(w.endDate, '2026-12-21');
+  assert.equal(B.bossesNeedSync(s, T), false, 'no se duplica');
+  // Cualquier misión y hábito le hace daño dentro de su semana
+  const t = E.addTask(s, { title: 'Cualquiera', date: T, xp: 300, xpManual: true });
+  E.setComplete(s, t.id, T, true, at());
+  assert.equal(B.bossStatus(s, w).damage, 300);
+  // Fuera de su semana, no
+  const late = E.addTask(s, { title: 'Tarde', date: '2026-12-25', xp: 50, xpManual: true });
+  E.setComplete(s, late.id, '2026-12-25', true, new Date('2026-12-25T10:00:00'));
+  assert.equal(B.bossStatus(s, w).damage, 300);
+  // Termina la semana sin llegar a 0: escapa y aparece otro
+  const r2 = B.syncBosses(s, '2026-12-22');
+  assert.equal(r2.ended[0].result, 'escaped');
+  assert.ok(r2.spawned && r2.spawned.id !== w.id);
+  // El nuevo cae solo si se le deja a 0 antes de acabar
+  const w2 = r2.spawned;
+  const big = E.addTask(s, { title: 'Épica', date: '2026-12-23', xp: 100000, xpManual: true });
+  E.setComplete(s, big.id, '2026-12-23', true, new Date('2026-12-23T10:00:00'));
+  const xp = E.totalXp(s);
+  const r3 = B.syncBosses(s, '2026-12-29');
+  assert.equal(r3.ended[0].result, 'defeated');
+  assert.equal(E.totalXp(s), xp + w2.xp);
+  // Desactivado en ajustes: no aparece ninguno
+  const s2 = emptyState(); s2.settings.autoBosses = false;
+  assert.equal(B.bossesNeedSync(s2, T), false);
 });
 
 test('Boss nacido de un objetivo: el avance del objetivo es el daño', () => {
@@ -104,7 +157,7 @@ test('Logros: se desbloquean una vez, dan Gold y son permanentes', () => {
 
 test('Logros: estadísticas de niveles, rachas y Bosses', () => {
   const s = emptyState();
-  const b = B.addBoss(s, { name: 'Rey', tier: 'monarch' });
+  const b = B.addBoss(s, { name: 'Rey', tier: 'monarch', hpMax: 100 });
   const t = E.addTask(s, { title: 'Golpe', date: T, bossId: b.id, type: 'boss', difficulty: 'boss' });
   E.setComplete(s, t.id, T, true, at());
   B.defeatBoss(s, b.id, at());

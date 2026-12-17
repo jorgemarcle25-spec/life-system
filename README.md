@@ -80,3 +80,8 @@ sw.js                   Funcionamiento sin conexión
 - **Copia de seguridad fuera del iPhone**: aviso en Inicio si llevas 7 días sin exportar una copia a Archivos / iCloud Drive.
 - **Sonidos** sintetizados (sin archivos ni red), desactivables en Perfil → Experiencia de uso.
 - **Guía de bienvenida** de 6 pantallas, que se puede volver a abrir desde Perfil → Guía del Sistema.
+- **Bosses vivos**: cada Boss tiene una criatura única generada por código (6 tipos de cuerpo, cuernos, alas, tentáculos, ojos que parpadean, grietas cuando pierde vida y corona si es Monarca). Ahora tienen vida real: cada misión vinculada les quita tanta vida como XP da (también cada día de una misión que se repite).
+- **Boss semanal automático**: aparece cada semana con una vida ajustada a tu ritmo; todas tus misiones y hábitos le hacen daño. Si llega a 0 cae solo; si no, escapa.
+- **Repetir todos los días**: interruptor directo en el editor de misiones y botón 🔁 en las misiones rápidas.
+- **Buscador de misiones rápidas**: escribe unas letras y añádela con un toque o con Intro; las más usadas salen primero.
+- **Diario retirado** de la interfaz (las entradas antiguas se conservan en tus datos y en las copias).

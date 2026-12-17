@@ -71,7 +71,7 @@ export function toOp(state, p) {
  */
 export async function askSystem(state, today, history, question) {
   const { Anthropic, c } = await client();
-  const ctx = contextForAI(state, today, { includeJournal: getAI().includeJournal });
+  const ctx = contextForAI(state, today);
   const userTurn = { role: 'user', content: history.length ? question : `Resumen de mi situación (JSON):\n${JSON.stringify(ctx)}\n\nMi petición: ${question}` };
   const messages = [...history, userTurn];
   let res;

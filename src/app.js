@@ -10,14 +10,14 @@ import { syncChallenges } from './core/challenges.js';
 import { setSounds, sfx, unlockAudio } from './ui/sound.js';
 import { maybeOnboard } from './ui/onboarding.js';
 
-import { findBoss, bossStatus, defeatBoss, reviveBoss } from './core/bosses.js';
+import { findBoss, bossStatus, defeatBoss, reviveBoss, syncBosses, bossesNeedSync } from './core/bosses.js';
 import { buyReward } from './core/shop.js';
 import { useQuick, quickUsedOn } from './core/quick.js';
 import { startReminders, updateBadge } from './ui/reminders.js';
 import { guard, watchRelock } from './ui/lock.js';
-import { openJournalEditor } from './ui/journalSheets.js';
 import { openGlance } from './ui/glance.js';
 import { openAssistant } from './ui/assistantView.js';
+import { openBossDetail } from './ui/bossSheets.js';
 import { enableDrag } from './ui/components.js';
 import { openTaskEditor } from './ui/taskEditor.js';
 import { homeView } from './ui/views/home.js';
@@ -83,6 +83,19 @@ const ctx = {
   },
 };
 
+/** Vida de los Bosses activos antes de un cambio, para animar el golpe después. */
+function activeBossHp() {
+  const s = store.get();
+  return (s.bosses || []).filter((b) => b.status === 'active').map((b) => ({ id: b.id, st: bossStatus(s, b) }));
+}
+function showBossHits(before) {
+  const s = store.get();
+  const hit = before.map(({ id, st }) => { const b = findBoss(s, id); return b && b.status === 'active' ? { b, before: st, after: bossStatus(s, b) } : null; })
+    .filter((x) => x && x.after.hp < x.before.hp)
+    .sort((a, b) => (a.b.auto ? 1 : 0) - (b.b.auto ? 1 : 0)); // primero el Boss vinculado, luego el semanal
+  hit.slice(0, 2).forEach((x, i) => setTimeout(() => bossHit(x.b, x.before, x.after), 250 + i * 1600));
+}
+
 const actions = {
   /** Completa/desmarca con protección frente a dobles pulsaciones. */
   toggle(taskId, date, anchorEl) {
@@ -91,6 +104,7 @@ const actions = {
     toggleLock.add(key);
     setTimeout(() => toggleLock.delete(key), 450);
     let result;
+    const bossesBefore = activeBossHp();
     try {
       result = store.commit('Completar misión', (s) => E.setComplete(s, taskId, date));
     } catch (e) { toast(e.message, { tone: 'error' }); haptic('error'); return; }
@@ -101,12 +115,7 @@ const actions = {
       const anchor = anchorEl || document.querySelector(`[data-task="${taskId}"][data-date="${date}"] .check`);
       xpFloat(anchor, result.xpDelta, result.goldDelta);
       burst(anchor);
-      const task = E.findTask(store.get(), taskId);
-      const boss = task && task.bossId ? findBoss(store.get(), task.bossId) : null;
-      if (boss && boss.status === 'active' && task.recurrence.type === 'none') {
-        const bs = bossStatus(store.get(), boss);
-        if (bs.source === 'tasks') setTimeout(() => bossHit(boss, bs, task.xp), 250);
-      }
+      showBossHits(bossesBefore);
       toast(`+${fmtNum(result.xpDelta)} XP${result.goldDelta > 0 ? ` · +${result.goldDelta} Gold` : ''}`, { action: { label: 'Deshacer', fn: () => actions.undo() }, timeout: 3000, tone: 'xp' });
       celebrate(result);
     } else {
@@ -121,6 +130,7 @@ const actions = {
     toggleLock.add(key);
     setTimeout(() => toggleLock.delete(key), 450);
     let result;
+    const bossesBefore = activeBossHp();
     try { result = store.commit('Registrar hábito', (s) => toggleHabit(s, habitId, date)); }
     catch (e) { toast(e.message, { tone: 'error' }); haptic('error'); return; }
     if (!result.changed) return;
@@ -129,6 +139,7 @@ const actions = {
       sfx('complete');
       xpFloat(anchorEl, result.xpDelta, result.goldDelta);
       burst(anchorEl, 'var(--success)');
+      showBossHits(bossesBefore);
       toast(`+${fmtNum(result.xpDelta)} XP · hábito registrado`, { action: { label: 'Deshacer', fn: () => actions.undo() }, timeout: 3000, tone: 'xp' });
       celebrate(result);
     } else {
@@ -151,7 +162,7 @@ const actions = {
     try { r = store.commit('Derrotar Boss', (s) => defeatBoss(s, bossId)); }
     catch (e) { toast(e.message, { tone: 'error' }); haptic('error'); return; }
     haptic('success');
-    systemWindow({ kicker: 'BOSS DERROTADO', title: `${boss.icon} ${boss.name}`, big: `+${fmtNum(r.xpDelta)} XP`, subtitle: boss.epithet ? `«${boss.epithet}» ha caído. El Sistema reconoce tu victoria.` : 'El Sistema reconoce tu victoria.', tone: 'boss',
+    systemWindow({ kicker: 'BOSS DERROTADO', title: boss.name, big: `+${fmtNum(r.xpDelta)} XP`, subtitle: boss.epithet ? `«${boss.epithet}» ha caído. El Sistema reconoce tu victoria.` : 'El Sistema reconoce tu victoria.', tone: 'boss',
       action: { label: 'Deshacer', fn: () => actions.undo() } });
     toast(`${boss.name} derrotado · +${fmtNum(r.xpDelta)} XP`, { action: { label: 'Deshacer', fn: () => actions.undo() }, timeout: 7000, tone: 'xp' });
     celebrate({ ...r, done: true });
@@ -318,6 +329,19 @@ function startOfDay() {
     }
   }
   store.autoBackup();
+  // Ciclo del Boss semanal
+  if (bossesNeedSync(store.get(), currentDay)) {
+    const r = store.commit('Boss semanal', (s) => syncBosses(s, currentDay));
+    for (const e of r.ended) {
+      if (e.result === 'defeated') setTimeout(() => toast(`⚔️ ${e.boss.name} cayó al terminar su semana · +${fmtNum(e.boss.xp)} XP`, { tone: 'xp', timeout: 5000 }), 600);
+      else setTimeout(() => toast(`💨 ${e.boss.name} ha escapado. ¡Habrá revancha!`, { timeout: 5000 }), 600);
+    }
+    if (r.spawned) {
+      const b = r.spawned;
+      setTimeout(() => systemWindow({ kicker: 'ALERTA DEL SISTEMA', title: `¡${b.name} ha aparecido!`, big: `${fmtNum(b.hpMax)} HP`, subtitle: `«${b.epithet}». Todas tus misiones de esta semana le hacen daño. Recompensa: ${fmtNum(b.xp)} XP.`, tone: 'boss',
+        action: { label: 'Ver el Boss', fn: () => openBossDetail(ctx, b.id) } }), r.ended.length ? 2200 : 900);
+    }
+  }
 }
 
 // Guardar al instante cuando la app pasa a segundo plano o se cierra.
@@ -349,7 +373,6 @@ guard().then(() => {
   history.replaceState(null, '', location.pathname);
   setTimeout(() => {
     if (go === 'new') actions.openEditor(null, { date: currentDay });
-    else if (go === 'journal') openJournalEditor(ctx, currentDay);
     else if (go === 'glance') openGlance(ctx);
     else if (go === 'assistant') openAssistant(ctx, { focus: true });
     else if (TABS.some((t) => t.id === go)) ctx.go(go);

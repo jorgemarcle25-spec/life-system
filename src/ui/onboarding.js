@@ -7,7 +7,7 @@ const SLIDES = [
   { emoji: '⚡', kicker: 'SISTEMA', title: 'Bienvenido al Sistema', text: 'Tu vida es ahora un RPG. Cada misión que cumples te da experiencia, sube tu nivel y mejora tus atributos.', name: true },
   { emoji: '⚔️', kicker: 'MISIONES', title: 'Cumple misiones, gana XP', text: 'Crea misiones con el botón +. Al marcarlas ganas XP y Gold; si te equivocas, desmárcalas y la XP vuelve a su sitio. Las misiones que no haces nunca restan.' },
   { emoji: '🔥', kicker: 'CONSTANCIA', title: 'Rachas y retos diarios', text: 'Completa todas tus misiones del día para encadenar días perfectos con XP extra. Cada día el Sistema te propone 3 retos nuevos con recompensa.' },
-  { emoji: '🎯', kicker: 'OBJETIVOS', title: 'Objetivos, hábitos y Bosses', text: 'En Objetivos defines metas a largo plazo, hábitos que repites y Boss Battles: retos grandes que derrotas golpe a golpe con tus misiones.' },
+  { emoji: '🎯', kicker: 'OBJETIVOS', title: 'Objetivos, hábitos y Bosses', text: 'Cada semana aparece un Boss nuevo: todas tus misiones le quitan vida. También puedes invocar tus propios Bosses y vincularles misiones, además de definir objetivos y hábitos.' },
   { emoji: '✦', kicker: 'ASISTENTE', title: 'El Sistema propone, tú decides', text: 'El botón ✦ de Inicio sugiere cómo organizar tu día y crea misiones escribiendo con naturalidad. Nunca cambia tu agenda sin que pulses «Aplicar».' },
   { emoji: '🔒', kicker: 'PRIVACIDAD', title: 'Todo se queda en tu iPhone', text: 'Sin cuentas, sin anuncios y sin internet. Como tus datos sólo están aquí, guarda de vez en cuando una copia en Archivos o iCloud Drive: el Sistema te lo recordará.' },
 ];

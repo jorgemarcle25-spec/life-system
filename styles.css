@@ -1193,3 +1193,75 @@ body:has(.sheet-root) .ach-host { top: calc(var(--safe-top) + 74px); }
 .ob-nav { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; max-width: 360px; width: 100%; margin: 0 auto; }
 .ob-nav .btn-primary { display: inline-flex; justify-content: center; align-items: center; gap: 4px; }
 html.reduce-motion .ob-emoji, html.reduce-motion .ob-glow { animation: none; }
+
+/* ───────────── Criaturas de los Bosses ───────────── */
+.boss-art { display: inline-grid; place-items: center; line-height: 0; }
+.boss-art svg { overflow: visible; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.5)); }
+.boss-art .ba-float, .boss-art .ba-breathe, .boss-art .ba-eye, .boss-art .ba-wing, .boss-art .ba-tentacle, .boss-art .ba-ring, .boss-art .ba-aura, .boss-art .ba-mote, .boss-art .ba-mouth { transform-box: fill-box; transform-origin: center; }
+.boss-art.is-alive .ba-float { animation: baFloat 4.2s ease-in-out infinite; }
+.boss-art.is-alive .ba-breathe { animation: baBreathe 3.1s ease-in-out infinite; }
+.boss-art.is-alive .ba-eye { animation: baBlink 5.5s infinite; }
+.boss-art.is-alive .ba-wing { animation: baFlap 2.6s ease-in-out infinite; transform-origin: right center; }
+.boss-art.is-alive .ba-tentacle { animation: baSway 3.4s ease-in-out infinite; transform-origin: top center; }
+.boss-art.is-alive .ba-ring { animation: baSpin 24s linear infinite; }
+.boss-art.is-alive .ba-aura { animation: baPulse 3.1s ease-in-out infinite; }
+.boss-art.is-alive .ba-mote { animation: baMote 4s ease-in-out infinite; }
+.boss-art.is-alive .ba-mouth { animation: baGrowl 6s ease-in-out infinite; }
+.boss-art.is-critical .ba-creature { animation: baShiver 0.5s linear infinite; }
+.boss-art.is-defeated svg { filter: grayscale(0.9) brightness(0.65); }
+.boss-art.is-hit .ba-creature { animation: baHit 0.45s ease-out; }
+@keyframes baFloat { 50% { transform: translateY(-6px); } }
+@keyframes baBreathe { 50% { transform: scale(1.03, 0.98); } }
+@keyframes baBlink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes baFlap { 50% { transform: rotate(-9deg); } }
+@keyframes baSway { 50% { transform: rotate(9deg); } }
+@keyframes baSpin { to { transform: rotate(360deg); } }
+@keyframes baPulse { 50% { transform: scale(1.06); opacity: 0.8; } }
+@keyframes baMote { 50% { transform: translateY(-8px); opacity: 0.3; } }
+@keyframes baGrowl { 0%, 80%, 100% { transform: scaleY(1); } 85% { transform: scaleY(1.35); } 90% { transform: scaleY(0.9); } }
+@keyframes baShiver { 25% { transform: translateX(-0.6px); } 75% { transform: translateX(0.6px); } }
+@keyframes baHit { 0% { transform: translateX(0); filter: brightness(2.2) saturate(0.3); } 25% { transform: translateX(-5px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } 100% { transform: none; filter: none; } }
+html.reduce-motion .boss-art * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .boss-art * { animation: none !important; } }
+
+/* ───────────── Bosses con criatura, selector de Boss y buscador rápido ───────────── */
+.boss-avatar { width: 84px; height: 84px; border-radius: 20px; overflow: visible; }
+.boss-avatar .boss-art { margin-top: -4px; }
+.boss-hero-avatar { font-size: 0; animation: none; filter: none; display: grid; place-items: center; margin: -6px 0 -4px; }
+.boss-hero.s-defeated .boss-hero-avatar { filter: none; }
+.boss-hit-icon { width: 58px; font-size: 0; filter: none; }
+.boss-hit.hit .boss-hit-icon { animation: none; }
+.w-boss-icon { font-size: 0; animation: none; filter: none; }
+.boss-forge { display: grid; justify-items: center; gap: 8px; padding: 10px; border-radius: var(--radius); background: radial-gradient(circle at 50% 40%, rgba(124, 92, 255, 0.18), transparent 70%), var(--surface-2); border: 1px solid var(--border); }
+.boss-forge-art { min-height: 150px; display: grid; place-items: center; }
+
+.boss-pick { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 6px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.boss-pick-opt { --aura: var(--accent); flex: none; width: 88px; display: grid; justify-items: center; gap: 2px; padding: 8px 6px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); scroll-snap-align: start; transition: transform 0.15s var(--ease), border-color 0.2s, box-shadow 0.2s; }
+.boss-pick-opt:active { transform: scale(0.95); }
+.boss-pick-opt.on { border-color: color-mix(in srgb, var(--aura) 75%, transparent); box-shadow: 0 0 18px -4px var(--aura), inset 0 0 14px -8px var(--aura); background: color-mix(in srgb, var(--aura) 12%, var(--surface-2)); }
+.boss-pick-opt.none.on, .boss-pick-opt.new { --aura: var(--text-3); }
+.boss-pick-x { width: 54px; height: 54px; display: grid; place-items: center; font-size: 24px; color: var(--text-2); }
+.boss-pick-name { font-size: 11.5px; font-weight: 650; text-align: center; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.boss-pick-hp { font-size: 10.5px; color: var(--danger); font-variant-numeric: tabular-nums; font-weight: 700; }
+.boss-pick-opt span:not(.boss-pick-x):not(.boss-pick-name):not(.boss-pick-hp) { font-size: 11.5px; color: var(--text-2); }
+.boss-pick-opt.new { border-style: dashed; }
+
+.daily-row { padding: 12px 14px; border-radius: var(--radius-sm); background: linear-gradient(135deg, rgba(79, 140, 255, 0.12), rgba(155, 107, 255, 0.08)); border: 1px solid rgba(79, 140, 255, 0.28); }
+
+.quick-chip-search { padding: 0 12px; gap: 6px; color: var(--accent); border-color: rgba(79, 140, 255, 0.45); background: rgba(79, 140, 255, 0.1); position: sticky; left: 0; z-index: 1; box-shadow: 8px 0 12px -6px var(--bg); }
+.qp-search { position: sticky; top: 0; z-index: 2; }
+.qp-list { display: grid; gap: 8px; }
+.qp-row { --c: var(--accent); display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: stretch; }
+.qp-main { display: grid; grid-template-columns: 38px 1fr auto; gap: 10px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); transition: transform 0.12s var(--ease); }
+.qp-main:active { transform: scale(0.97); }
+.qp-icon { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-size: 18px; background: color-mix(in srgb, var(--c) 20%, transparent); color: var(--c); }
+.qp-row.is-used .qp-icon { background: var(--success); color: #04150b; }
+.qp-text { display: grid; min-width: 0; }
+.qp-text b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qp-text mark { background: rgba(79, 140, 255, 0.3); color: inherit; border-radius: 3px; padding: 0 1px; }
+.qp-add { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--grad); color: #fff; }
+.qp-daily { width: 64px; display: grid; place-items: center; align-content: center; gap: 2px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); font-size: 18px; }
+.qp-daily small { font-size: 10px; color: var(--text-2); font-weight: 600; }
+.qp-daily.on { border-color: rgba(47, 210, 122, 0.45); background: rgba(47, 210, 122, 0.1); opacity: 1; }
+.qp-daily.on small { color: var(--success); }
+.qp-empty { text-align: center; padding: 20px 0; display: grid; gap: 10px; justify-items: center; }

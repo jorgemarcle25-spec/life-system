@@ -48,6 +48,7 @@ export const DEFAULT_SETTINGS = {
   animations: true,
   sounds: true,
   challenges: true, // retos diarios del Sistema
+  autoBosses: true, // Boss semanal generado automáticamente
   // Recordatorios locales (sólo con la app abierta o en segundo plano reciente)
   reminders: { enabled: false, before: 10, dailyTime: '21:30', journal: true, review: true, badge: true },
   progression: DEFAULT_PROGRESSION,

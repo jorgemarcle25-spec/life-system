@@ -25,7 +25,7 @@ export const ACHIEVEMENTS = [
   A('level_5', 'common', '✨', 'Despertar', 'Alcanza el nivel 5.', 'level', 5),
   A('streak_3', 'common', '🔥', 'Chispa', 'Consigue una racha perfecta de 3 días.', 'bestStreak', 3),
   A('quick_5', 'common', '⚡', 'Rutina en marcha', 'Usa misiones rápidas 5 veces.', 'quickUses', 5),
-  A('first_journal', 'common', '📓', 'Querido diario', 'Escribe tu primera entrada en el diario.', 'journalDays', 1),
+  A('first_weekly', 'common', '👾', 'Cazador semanal', 'Derrota a un Boss semanal.', 'weeklyBosses', 1),
   A('first_review', 'common', '🧾', 'Balance', 'Haz tu primera revisión semanal.', 'reviews', 1),
   A('first_reward', 'common', '🎁', 'Te lo has ganado', 'Compra tu primera recompensa en la tienda.', 'purchases', 1),
   // Raro
@@ -38,7 +38,7 @@ export const ACHIEVEMENTS = [
   A('hours_10', 'rare', '⏳', 'Diez horas', 'Dedica 10 horas registradas a tus misiones.', 'minutes', 600),
   A('all_round', 'rare', '🧩', 'Polivalente', 'Gana experiencia en 5 atributos distintos.', 'categoriesUsed', 5),
   A('day_500', 'rare', '📈', 'Gran día', 'Gana 500 XP en un solo día.', 'bestDayXp', 500),
-  A('journal_30', 'rare', '📖', 'Cronista', 'Escribe el diario 30 días.', 'journalDays', 30),
+  A('weekly_4', 'rare', '🗡️', 'Azote de Bosses', 'Derrota 4 Bosses semanales.', 'weeklyBosses', 4),
   A('early_bird', 'rare', '🌅', 'Madrugador', 'Completa una misión antes de las 7:00.', 'earlyBird', 1, true),
   A('night_owl', 'rare', '🦉', 'Búho nocturno', 'Completa una misión después de las 23:00.', 'nightOwl', 1, true),
   // Épico
@@ -99,7 +99,7 @@ export function achievementStats(state, today) {
     bestStreak: streakInfo(state, today).best,
     bestHabit: Math.max(0, ...(state.habits || []).map((h) => habitStats(state, h, today).best)),
     goalsCreated: (state.goals || []).length,
-    journalDays: Object.keys(state.journal || {}).length,
+    weeklyBosses: defeated.filter((b) => b.auto).length,
     reviews: Object.keys(state.reviews || {}).length,
     gradeS: Object.values(state.reviews || {}).filter((r) => r.grade === 'S').length,
     quickUses: (state.quickMissions || []).reduce((a, q) => a + (q.uses || 0), 0),

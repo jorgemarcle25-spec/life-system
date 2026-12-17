@@ -1,5 +1,6 @@
 // Efectos: XP flotante, ventanas de «SISTEMA» y celebración de subida de nivel.
 import { sfx } from './sound.js';
+import { bossArt } from './bossArt.js';
 import { h, haptic, fmtNum } from './dom.js';
 
 let animationsEnabled = true;
@@ -108,24 +109,25 @@ export function achievementBanner(a) {
   function dismiss() { clearTimeout(t); el.classList.remove('in'); el.classList.add('out'); setTimeout(() => el.remove(), 400); }
 }
 
-/** Aviso de golpe a un Boss con su barra de vida. */
-export function bossHit(boss, st, dmg) {
+/** Aviso de golpe a un Boss: la criatura se sacude y la barra de vida baja. */
+export function bossHit(boss, before, after) {
   sfx('hit');
   if (!bannerHost) { bannerHost = h('div', { class: 'ach-host', 'aria-live': 'polite' }); document.body.append(bannerHost); }
-  const before = Math.min(st.hpMax, st.hp + Math.round(dmg * (st.source === 'tasks' ? st.hpMax / Math.max(1, st.linked.filter((t) => t.recurrence.type === 'none').reduce((a, t) => a + Math.max(1, t.xp), 0)) : 0)));
-  const el = h('div', { class: 'boss-hit', style: { '--aura': st.tier.aura }, role: 'status' },
-    h('div', { class: 'boss-hit-icon' }, boss.icon),
+  const max = after.hpMax || 1;
+  const art = bossArt(boss, { size: 58, hpPct: after.hp / max });
+  const el = h('div', { class: 'boss-hit', style: { '--aura': after.tier.aura }, role: 'status' },
+    h('div', { class: 'boss-hit-icon' }, art),
     h('div', { class: 'boss-hit-main' },
-      h('div', { class: 'boss-hit-top' }, h('b', null, boss.name), h('span', { class: 'boss-hit-dmg' }, st.ready ? '¡HP a 0!' : `−${fmtNum(before - st.hp)} HP`)),
-      h('div', { class: 'hpbar' }, h('div', { class: 'hpbar-ghost', style: { width: `${(before / st.hpMax) * 100}%` } }), h('div', { class: 'hpbar-fill', style: { width: `${(before / st.hpMax) * 100}%` } })),
-      h('div', { class: 'boss-hit-sub' }, st.ready ? 'Ve a Objetivos → Bosses y asesta el golpe final' : `${fmtNum(st.hp)} / ${fmtNum(st.hpMax)} HP`)));
+      h('div', { class: 'boss-hit-top' }, h('b', null, boss.name), h('span', { class: 'boss-hit-dmg' }, after.ready ? '¡HP a 0!' : `−${fmtNum(before.hp - after.hp)} HP`)),
+      h('div', { class: 'hpbar' }, h('div', { class: 'hpbar-ghost', style: { width: `${(before.hp / max) * 100}%` } }), h('div', { class: 'hpbar-fill', style: { width: `${(before.hp / max) * 100}%` } })),
+      h('div', { class: 'boss-hit-sub' }, after.ready ? 'Ve a Objetivos → Bosses y asesta el golpe final' : `${fmtNum(after.hp)} / ${fmtNum(max)} HP`)));
   bannerHost.append(el);
   requestAnimationFrame(() => {
     el.classList.add('in');
-    setTimeout(() => { el.classList.add('hit'); el.querySelector('.hpbar-fill').style.width = `${(st.hp / st.hpMax) * 100}%`; }, 350);
-    setTimeout(() => { el.querySelector('.hpbar-ghost').style.width = `${(st.hp / st.hpMax) * 100}%`; }, 900);
+    setTimeout(() => { el.classList.add('hit'); art.classList.add('is-hit'); el.querySelector('.hpbar-fill').style.width = `${(after.hp / max) * 100}%`; }, 350);
+    setTimeout(() => { el.querySelector('.hpbar-ghost').style.width = `${(after.hp / max) * 100}%`; }, 900);
   });
-  setTimeout(() => { el.classList.remove('in'); el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 3200);
+  setTimeout(() => { el.classList.remove('in'); el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 3400);
 }
 
 /** Animación de contador numérico. */

@@ -1,6 +1,6 @@
 // Misiones rápidas: tira de acceso directo y gestor.
 import { h, icon, fmtNum, openSheet, haptic } from './dom.js';
-import { quickUsedOn, moveQuick } from '../core/quick.js';
+import { quickUsedOn, moveQuick, searchQuick, quickDailyIds, useQuickDaily } from '../core/quick.js';
 import { fmtShort } from '../core/dates.js';
 
 const catOf = (state, id) => state.categories.find((c) => c.id === id);
@@ -17,7 +17,8 @@ export function quickStrip(ctx, date) {
       h('button', { class: 'link-btn', onClick: () => openQuickManager(ctx) }, list.length ? 'Gestionar' : 'Crear')),
     list.length
       ? h('div', { class: 'quick-strip', role: 'list' },
-          list.map((q) => {
+          h('button', { class: 'quick-chip quick-chip-search', 'aria-label': 'Buscar misión rápida', onClick: () => openQuickPicker(ctx, date) }, icon('search', 15), h('span', { class: 'quick-chip-title' }, 'Buscar')),
+          searchQuick(state, '').map((q) => {
             const cat = catOf(state, q.categoryId);
             const n = used[q.id] || 0;
             return h('button', {
@@ -33,6 +34,64 @@ export function quickStrip(ctx, date) {
           h('button', { class: 'quick-chip quick-chip-new', 'aria-label': 'Nueva misión rápida', onClick: () => ctx.actions.openEditor(null, { quick: {} }) }, icon('plus', 16)))
       : h('button', { class: 'quick-empty', onClick: () => ctx.actions.openEditor(null, { quick: {} }) },
           icon('bolt', 18), h('span', null, h('b', null, 'Crea tus misiones de cada día'), h('br'), h('span', { class: 'muted small' }, 'Guárdalas una vez y añádelas a cualquier día con un toque.'))));
+}
+
+/** Buscador de misiones rápidas: escribe unas letras y tócala para añadirla. */
+export function openQuickPicker(ctx, date) {
+  let unsub;
+  let query = '';
+  const label = date === ctx.today ? 'hoy' : fmtShort(date);
+  openSheet({
+    title: 'Añadir misión rápida',
+    className: 'sheet-tall sheet-quickpick',
+    onClose: () => unsub && unsub(),
+    render(body) {
+      const list = h('div', { class: 'qp-list', role: 'list' });
+      const input = h('input', { class: 'input input-lg qp-search', type: 'search', placeholder: 'Buscar… (p. ej. «gim», «leer»)', enterkeyhint: 'done', autocomplete: 'off', value: query,
+        onInput: (e) => { query = e.target.value; paint(); },
+        onKeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); const first = searchQuick(ctx.store.get(), query)[0]; if (first) { ctx.actions.quickAdd(first.id, date); input.select(); } } } });
+      function paint() {
+        const state = ctx.store.get();
+        const used = quickUsedOn(state, date);
+        const daily = quickDailyIds(state);
+        const found = searchQuick(state, query);
+        list.replaceChildren(...(found.length ? found.map((q) => {
+          const cat = catOf(state, q.categoryId);
+          const n = used[q.id] || 0;
+          const isDaily = daily.has(q.id);
+          return h('div', { class: `qp-row ${n ? 'is-used' : ''}`, role: 'listitem', style: cat ? { '--c': cat.color } : null },
+            h('button', { class: 'qp-main', 'aria-label': `Añadir ${q.title} a ${label}`, onClick: () => ctx.actions.quickAdd(q.id, date) },
+              h('span', { class: 'qp-icon' }, n ? icon('check', 16) : cat ? cat.icon : '⚡'),
+              h('span', { class: 'qp-text' }, h('b', null, highlight(q.title, query)),
+                h('span', { class: 'muted small' }, [`${fmtNum(xpOf(ctx, q))} XP`, q.time, q.duration ? `${q.duration} min` : null, isDaily ? '🔁 diaria' : null, n ? `en ${label}` : null].filter(Boolean).join(' · '))),
+              h('span', { class: 'qp-add' }, icon('plus', 18))),
+            h('button', { class: `qp-daily ${isDaily ? 'on' : ''}`, 'aria-label': isDaily ? `${q.title} ya se repite cada día` : `Repetir ${q.title} todos los días`, disabled: isDaily ? true : null,
+              onClick: () => {
+                try { ctx.store.commit('Misión diaria', (s) => useQuickDaily(s, q.id, date)); haptic('success'); ctx.notify(`🔁 «${q.title}» se repetirá todos los días`, true); }
+                catch (e) { ctx.notify(e.message); haptic('error'); }
+              } }, '🔁', h('small', null, isDaily ? 'Diaria' : 'Cada día')));
+        }) : [h('div', { class: 'qp-empty' },
+          h('p', { class: 'muted' }, query ? `No hay ninguna misión rápida con «${query}».` : 'Aún no tienes misiones rápidas.'),
+          h('button', { class: 'btn btn-primary', onClick: () => ctx.actions.openEditor(null, { quick: {}, preset: { title: query } }) }, icon('plus', 16), query ? `Crear «${query}»` : 'Crear misión rápida'))]));
+      }
+      body.append(h('div', { class: 'form' }, input,
+        h('div', { class: 'muted small' }, `Toca una para añadirla a ${label}. 🔁 la pone todos los días. Las más usadas salen primero.`),
+        list));
+      paint();
+      unsub = ctx.store.subscribe(paint);
+      setTimeout(() => input.focus(), 320);
+    },
+  });
+}
+
+function highlight(text, query) {
+  const q = query.trim();
+  if (!q) return text;
+  const norm = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const i = norm(text).indexOf(norm(q).split(/\s+/)[0]);
+  if (i < 0) return text;
+  const len = norm(q).split(/\s+/)[0].length;
+  return [text.slice(0, i), h('mark', null, text.slice(i, i + len)), text.slice(i + len)];
 }
 
 function xpOf(ctx, q) {

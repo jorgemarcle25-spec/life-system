@@ -1,5 +1,5 @@
 // Service worker: funcionamiento sin conexión (cache-first con actualización en segundo plano).
-const CACHE = 'life-system-v8';
+const CACHE = 'life-system-v9';
 const ASSETS = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './icons/icon.svg', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png',
@@ -11,9 +11,9 @@ const ASSETS = [
   './src/ui/dom.js', './src/ui/fx.js', './src/ui/components.js', './src/ui/charts.js', './src/ui/taskEditor.js',
   './src/ui/goalSheets.js', './src/ui/habitSheets.js', './src/ui/quickSheets.js', './src/ui/streakCard.js',
   './src/ui/bossSheets.js', './src/ui/shopSheets.js', './src/ui/achievementsView.js',
-  './src/ui/journalSheets.js', './src/ui/reviewFlow.js', './src/ui/reminders.js', './src/ui/lock.js', './src/ui/glance.js',
+  './src/ui/reviewFlow.js', './src/ui/reminders.js', './src/ui/lock.js', './src/ui/glance.js',
   './src/ui/activitySheets.js', './src/ui/assistantView.js', './src/ui/ai.js',
-  './src/core/challenges.js', './src/ui/challengeCard.js', './src/ui/sound.js', './src/ui/backup.js', './src/ui/onboarding.js',
+  './src/core/challenges.js', './src/ui/challengeCard.js', './src/ui/sound.js', './src/ui/backup.js', './src/ui/onboarding.js', './src/ui/bossArt.js',
   './src/ui/views/home.js', './src/ui/views/agenda.js', './src/ui/views/goals.js', './src/ui/views/progress.js', './src/ui/views/profile.js',
 ];
 

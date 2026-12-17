@@ -1,7 +1,10 @@
-import { h, icon, openSheet, field, chipGroup, choose, haptic } from './dom.js';
+import { h, icon, openSheet, field, chipGroup, choose, haptic, fmtNum } from './dom.js';
 import { MISSION_TYPES, PRIORITIES, RECURRENCE_TYPES, uid } from '../core/model.js';
 import { DIFFICULTIES, xpForDifficulty } from '../core/progression.js';
 import { isRecurring, describeRecurrence } from '../core/recurrence.js';
+import { bossStatus } from '../core/bosses.js';
+import { bossArt } from './bossArt.js';
+import { openBossEditor } from './bossSheets.js';
 import { WEEKDAY_LETTERS, dow, fmtLong } from '../core/dates.js';
 import * as E from '../core/engine.js';
 import { addQuick, updateQuick, deleteQuick, quickFromTask } from '../core/quick.js';
@@ -78,6 +81,7 @@ export function openTaskEditor(ctx, task, defaults = {}) {
 
       // ── Repetición ──
       const recBox = h('div', { class: 'rec-box' });
+      let dailySwitch = null;
       function paintRec() {
         const r = d.recurrence;
         const parts = [];
@@ -106,8 +110,21 @@ export function openTaskEditor(ctx, task, defaults = {}) {
           parts.push(h('div', { class: 'field-hint' }, describeRecurrence(r)));
         }
         recBox.replaceChildren(...parts);
+        if (dailySwitch) dailySwitch.checked = r.type === 'daily' && (r.interval || 1) === 1;
       }
       paintRec();
+
+      // ── Atajo: repetir todos los días ──
+      dailySwitch = h('input', { type: 'checkbox', class: 'switch', checked: d.recurrence.type === 'daily' && (d.recurrence.interval || 1) === 1 ? true : null, onChange: (e) => {
+        const r = d.recurrence;
+        if (e.target.checked) { r.type = 'daily'; r.interval = 1; if (d.type === 'daily' || d.type === 'side') { d.type = 'recurring'; typeChips.replaceWith((typeChips = makeTypeChips())); } }
+        else { r.type = 'none'; }
+        haptic();
+        paintRec();
+      } });
+      const dailyRow = quickMode ? null : h('label', { class: 'switch-row daily-row' },
+        h('div', null, h('div', null, '🔁 Repetir todos los días'), h('div', { class: 'muted small' }, 'Aparecerá cada día en tu agenda desde la fecha elegida.')),
+        dailySwitch);
 
       // ── Subtareas ──
       const subList = h('div', { class: 'sub-list' });
@@ -166,6 +183,7 @@ export function openTaskEditor(ctx, task, defaults = {}) {
         h('div', { class: 'grid-2' },
           field('Duración (min)', h('input', { class: 'input', type: 'number', inputmode: 'numeric', min: '1', max: '1440', placeholder: '—', value: d.duration ? String(d.duration) : '', onInput: (e) => (d.duration = e.target.value === '' ? null : Number(e.target.value)) })),
           quickMode ? h('div') : field('Fecha límite', h('input', { class: 'input', type: 'date', value: d.due || '', onInput: (e) => (d.due = e.target.value || null) }))),
+        dailyRow,
         quickMode ? null : field('Repetición', recBox, !isNew && isRecurring(task) ? 'Los cambios se aplican a toda la serie. La XP ya ganada se conserva.' : null),
         field('Subtareas', h('div', null, subList, h('div', { class: 'sub-add' }, subInput, h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: addSub }, 'Añadir')))),
         quickMode ? null : field('Descripción', h('textarea', { class: 'input', rows: '2', maxlength: '2000', placeholder: 'Qué hay que conseguir', onInput: (e) => (d.description = e.target.value) }, d.description)),
@@ -185,11 +203,23 @@ export function openTaskEditor(ctx, task, defaults = {}) {
 
       function bossField() {
         if (quickMode) return null;
-        const bosses = (state.bosses || []).filter((b) => (b.status === 'active' && !b.goalId) || b.id === d.bossId);
-        if (!bosses.length) return null;
-        return field('Atacar a un Boss', h('select', { class: 'input', onChange: (e) => (d.bossId = e.target.value || null) },
-          h('option', { value: '' }, 'Ninguno'),
-          bosses.map((b) => h('option', { value: b.id, selected: b.id === d.bossId ? true : null }, `${b.icon} ${b.name}`))), 'Al completarla le quitas vida al Boss según su XP.');
+        const all = state.bosses || [];
+        const weekly = all.find((b) => b.auto && b.status === 'active');
+        const bosses = all.filter((b) => (b.status === 'active' && !b.goalId && !b.auto) || b.id === d.bossId);
+        const box = h('div', { class: 'boss-pick' });
+        const paint = () => box.replaceChildren(
+          h('button', { type: 'button', class: `boss-pick-opt none ${!d.bossId ? 'on' : ''}`, onClick: () => { d.bossId = null; haptic(); paint(); } }, h('span', { class: 'boss-pick-x' }, '—'), h('span', null, 'Ninguno')),
+          ...bosses.map((b) => {
+            const st = bossStatus(state, b);
+            return h('button', { type: 'button', class: `boss-pick-opt ${d.bossId === b.id ? 'on' : ''}`, style: { '--aura': st.tier.aura }, onClick: () => { d.bossId = d.bossId === b.id ? null : b.id; haptic(); paint(); } },
+              bossArt(b, { size: 54, hpPct: st.hp / st.hpMax, animate: d.bossId === b.id }),
+              h('span', { class: 'boss-pick-name' }, b.name),
+              h('span', { class: 'boss-pick-hp' }, `${fmtNum(st.hp)} HP`));
+          }),
+          h('button', { type: 'button', class: 'boss-pick-opt new', onClick: () => { sheet.close(); setTimeout(() => openBossEditor(ctx, null), 300); } }, h('span', { class: 'boss-pick-x' }, '+'), h('span', null, 'Nuevo Boss')));
+        paint();
+        const hint = `${d.recurrence && d.recurrence.type !== 'none' ? 'Le golpea cada día que la completes' : 'Al completarla le quitas'} tanta vida como XP da.${weekly ? ` Además, todas tus misiones dañan al Boss semanal (${weekly.name}).` : ''}`;
+        return field('⚔️ Atacar a un Boss', box, hint);
       }
 
       function goalField() {

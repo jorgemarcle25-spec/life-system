@@ -4,7 +4,6 @@
 // un reto de hoy (p. ej. desmarcas una misión), su XP se retira. Los días
 // pasados quedan congelados.
 import { ledgerChange, findTask, playerSummary } from './engine.js';
-import { journalKey, isRewarded } from './journal.js';
 
 export const CHALLENGE_PREFIX = 'challenge@';
 export const challengeKey = (date, id) => `${CHALLENGE_PREFIX}${date}@${id}`;
@@ -27,7 +26,6 @@ export const CHALLENGES = [
   { id: 'xp150', icon: '⚡', title: 'Gana 150 XP con misiones y hábitos', target: 150, unit: 'XP', xp: 40, measure: (s, d) => todayMissions(s, d).concat(todayHabits(s, d)).reduce((a, c) => a + (c.xp || 0), 0) },
   { id: 'habit', icon: '🔁', title: 'Registra un hábito', target: 1, xp: 20, needs: 'habits', measure: (s, d) => todayHabits(s, d).length },
   { id: 'habits3', icon: '♻️', title: 'Registra 3 hábitos', target: 3, xp: 35, needs: 'habits3', measure: (s, d) => todayHabits(s, d).length },
-  { id: 'journal', icon: '📓', title: 'Escribe en tu diario', target: 1, xp: 20, measure: (s, d) => (s.completions[journalKey(d)] || isRewarded(s.journal && s.journal[d]) ? 1 : 0) },
 ];
 
 const hash = (str) => { let x = 2166136261; for (const ch of str) { x ^= ch.charCodeAt(0); x = Math.imul(x, 16777619); } return x >>> 0; };

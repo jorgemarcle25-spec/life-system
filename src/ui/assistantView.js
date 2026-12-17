@@ -155,14 +155,12 @@ export function openAISettings(ctx) {
       const a = getAI();
       const key = h('input', { class: 'input', type: 'password', autocomplete: 'off', placeholder: 'sk-ant-…', value: a.apiKey });
       const enabled = h('input', { type: 'checkbox', class: 'switch', checked: a.enabled || null });
-      const journal = h('input', { type: 'checkbox', class: 'switch', checked: a.includeJournal || null });
       const status = h('div', { class: 'muted small' });
-      const save = () => { setAI({ enabled: enabled.checked, apiKey: key.value.trim(), includeJournal: journal.checked }); };
+      const save = () => { setAI({ enabled: enabled.checked, apiKey: key.value.trim(), includeJournal: false }); };
       body.append(h('div', { class: 'form' },
-        h('div', { class: 'notice' }, icon('shield', 16), h('span', null, 'Todo LIFE SYSTEM funciona sin IA. Si la activas, al preguntar se envía a Anthropic (Claude) un resumen de tu agenda de 7 días, objetivos y hábitos. Tu diario sólo se envía si lo permites abajo. La clave se guarda sólo en este iPhone y no se incluye en las copias de seguridad.')),
+        h('div', { class: 'notice' }, icon('shield', 16), h('span', null, 'Todo LIFE SYSTEM funciona sin IA. Si la activas, al preguntar se envía a Anthropic (Claude) un resumen de tu agenda de 7 días, objetivos y hábitos. La clave se guarda sólo en este iPhone y no se incluye en las copias de seguridad.')),
         h('label', { class: 'switch-label switch-row switch-hero' }, 'Activar el asistente con IA', enabled),
         field('Clave de API de Claude', key, 'Créala en console.anthropic.com → API Keys. El uso se cobra en tu cuenta de Anthropic.'),
-        h('label', { class: 'switch-label switch-row' }, 'Incluir mi diario de los últimos 7 días', journal),
         h('div', { class: 'muted small' }, `Modelo: ${MODEL} · esfuerzo bajo para respuestas rápidas.`),
         status,
         h('div', { class: 'form-actions-row' },

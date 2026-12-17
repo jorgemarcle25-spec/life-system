@@ -1,12 +1,10 @@
 import { openShop } from '../shopSheets.js';
-import { openJournal } from '../journalSheets.js';
 import { openReviewHistory } from '../reviewFlow.js';
 import { openReminderSettings } from '../reminders.js';
 import { openLockSettings, getLock } from '../lock.js';
 import { openGlance } from '../glance.js';
 import { openAssistant, openAISettings } from '../assistantView.js';
 import { getAI } from '../ai.js';
-import { journalStats } from '../../core/journal.js';
 import { ACHIEVEMENTS } from '../../core/achievements.js';
 import { exportBackup, lastExportLabel } from '../backup.js';
 import { openOnboarding } from '../onboarding.js';
@@ -51,15 +49,13 @@ export function profileView(ctx) {
   const p3 = E.playerSummary(state);
   const game = card('Recompensas', null, h('div', { class: 'list' },
     row('shop', 'Tienda', `${fmtNum(p3.gold)} Gold disponibles · ${state.rewards.length} recompensas`, () => openShop(ctx)),
-    row('trophy', 'Logros', `${Object.keys(state.achievements || {}).length} de ${ACHIEVEMENTS.length} desbloqueados`, () => { ctx.ui.progress.view = 'achievements'; ctx.go('progress'); }),
+    row('trophy', 'Logros', `${ACHIEVEMENTS.filter((a) => (state.achievements || {})[a.id]).length} de ${ACHIEVEMENTS.length} desbloqueados`, () => { ctx.ui.progress.view = 'achievements'; ctx.go('progress'); }),
     row('sword', 'Boss Battles', `${(state.bosses || []).filter((b) => b.status === 'active').length} activos · ${(state.bosses || []).filter((b) => b.status === 'defeated').length} derrotados`, () => { ctx.ui.board.section = 'bosses'; ctx.go('goals'); })));
 
-  const js = journalStats(state, ctx.today);
   const reviews = Object.values(state.reviews || {});
   const rem = state.settings.reminders;
   const lock = getLock();
   const ritual = card('Reflexión y rituales', null, h('div', { class: 'list' },
-    row('book', 'Diario', js.total ? `${js.total} ${js.total === 1 ? 'entrada' : 'entradas'} · racha ${js.current} d` : `Escribe cada día · +${prog.journalXp} XP`, () => openJournal(ctx)),
     row('chart', 'Revisiones semanales', reviews.length ? `${reviews.length} hechas · última nota ${reviews.sort((a, b) => b.weekStart.localeCompare(a.weekStart))[0].grade}` : `Informe con nota S–D · +${prog.reviewXp} XP`, () => openReviewHistory(ctx)),
     row('widget', 'Vista rápida', 'Tu día de un vistazo, estilo widget', () => openGlance(ctx)),
     row('sparkle', 'Asistente del Sistema', 'Sugerencias y misiones en lenguaje natural · sin internet', () => openAssistant(ctx)),
@@ -194,7 +190,7 @@ function progressionSettings(ctx) {
         h('div', { class: 'section-label' }, 'Gold'),
         field('XP necesaria por cada Gold', num(d, 'xpPerGold', { min: '1', step: '1' })),
         h('div', { class: 'section-label' }, 'Racha perfecta'),
-        h('div', { class: 'grid-2' }, field('XP por día de diario', num(d, 'journalXp', { min: '0', step: '1' })), field('XP por revisión semanal', num(d, 'reviewXp', { min: '0', step: '1' }))),
+        field('XP por revisión semanal', num(d, 'reviewXp', { min: '0', step: '1' })),
         h('div', { class: 'grid-2' }, field('XP extra por día seguido', num(d, 'streakPerDay', { min: '0', step: '1' })), field('Tope diario', num(d, 'streakMax', { min: '0', step: '1' }))),
         h('p', { class: 'hint' }, 'Bonificación al completar todas las misiones del día varios días seguidos. Los hitos (7, 14, 30, 60, 100 y 365 días) suman aparte.'),
         h('div', { class: 'section-label' }, 'Nivel inicial de cada rango'),
@@ -243,7 +239,8 @@ function uxSettings(ctx) {
         sw('Vibración háptica', 'haptics', 'En iPhone requiere iOS 18 o posterior.'),
         sw('Animaciones y celebraciones', 'animations', 'Desactívalas para una interfaz más sobria.'),
         sw('Sonidos', 'sounds', 'Efectos breves al completar misiones, subir de nivel o lograr algo. Respetan el modo silencio del iPhone.'),
-        sw('Retos diarios del Sistema', 'challenges', 'Tres retos nuevos cada día con XP extra.')));
+        sw('Retos diarios del Sistema', 'challenges', 'Tres retos nuevos cada día con XP extra.'),
+        sw('Boss semanal', 'autoBosses', 'Cada semana aparece un Boss nuevo que recibe daño de todas tus misiones.')));
     },
   });
 }

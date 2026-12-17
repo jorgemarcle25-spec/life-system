@@ -1,4 +1,5 @@
 // Vista rápida: panel con tarjetas tipo widget para ver el día de un vistazo.
+import { bossArt } from './bossArt.js';
 import { h, icon, fmtNum, s, haptic } from './dom.js';
 import * as E from '../core/engine.js';
 import { streakInfo } from '../core/streaks.js';
@@ -6,8 +7,6 @@ import { habitsForDay } from '../core/habits.js';
 import { bossStatus } from '../core/bosses.js';
 import { currentFocus } from '../core/review.js';
 import { minutesOf, fmtLong } from '../core/dates.js';
-import { MOODS } from '../core/journal.js';
-import { openJournalEditor } from './journalSheets.js';
 
 function ring(pct, color, size = 92, stroke = 9) {
   const r = (size - stroke) / 2;
@@ -34,7 +33,6 @@ export function openGlance(ctx) {
   const next = pending.filter((i) => i.task.time && minutesOf(i.task.time) >= nowMin - 30).sort((a, b) => a.task.time.localeCompare(b.task.time))[0] || pending[0];
   const boss = (state.bosses || []).filter((b) => b.status === 'active').map((b) => ({ b, st: bossStatus(state, b) })).sort((a, b) => b.st.pct - a.st.pct)[0];
   const focus = currentFocus(state, today);
-  const mood = state.journal[today] && MOODS.find((m) => m.v === state.journal[today].mood);
 
   const go = (tab, patch) => { close(); ctx.go(tab, patch); };
   const tile = (cls, onClick, ...children) => h('button', { class: `w-tile ${cls}`, onClick }, ...children);
@@ -64,14 +62,12 @@ export function openGlance(ctx) {
         h('div', { class: 'w-sub' }, `${habits.filter((x) => x.done).length} de ${habits.length} hoy`)) : null,
       boss ? tile('w-m w-boss', () => { ctx.ui.board.section = 'bosses'; go('goals'); },
         h('div', { class: 'w-label' }, '⚔️ BOSS'),
-        h('div', { class: 'w-boss-row' }, h('span', { class: 'w-boss-icon' }, boss.b.icon), h('div', { class: 'w-boss-main' }, h('b', null, boss.b.name),
+        h('div', { class: 'w-boss-row' }, h('span', { class: 'w-boss-icon' }, bossArt(boss.b, { size: 52, hpPct: boss.st.hp / boss.st.hpMax })), h('div', { class: 'w-boss-main' }, h('b', null, boss.b.name),
           h('div', { class: 'hpbar' }, h('div', { class: 'hpbar-fill', style: { width: `${(boss.st.hp / boss.st.hpMax) * 100}%` } })),
           h('small', { class: 'muted' }, `${fmtNum(boss.st.hp)} HP`)))) : null,
       focus ? tile('w-m', () => go('home'),
         h('div', { class: 'w-label' }, icon('target', 14), 'ENFOQUE DE LA SEMANA'),
-        h('div', { class: 'w-focus' }, focus.focus.map((f, i) => h('div', { class: focus.focusDone.includes(i) ? 'on' : '' }, `${focus.focusDone.includes(i) ? '✓' : i + 1} ${f}`)))) : null,
-      tile('w-s w-mood', () => { close(); openJournalEditor(ctx, today); },
-        h('div', { class: 'w-flame-icon' }, mood ? mood.emoji : '📓'), h('div', { class: 'w-cap' }, mood ? `Hoy: ${mood.label.toLowerCase()}` : 'Diario pendiente'))),
+        h('div', { class: 'w-focus' }, focus.focus.map((f, i) => h('div', { class: focus.focusDone.includes(i) ? 'on' : '' }, `${focus.focusDone.includes(i) ? '✓' : i + 1} ${f}`)))) : null),
     h('p', { class: 'hint center' }, 'Toca una tarjeta para ir a esa sección.'));
   document.body.append(el);
   haptic();

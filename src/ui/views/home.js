@@ -14,7 +14,6 @@ import { openShop } from '../shopSheets.js';
 import { bossCard } from '../bossSheets.js';
 import { bossStatus } from '../../core/bosses.js';
 import { ACHIEVEMENTS } from '../../core/achievements.js';
-import { journalCard } from '../journalSheets.js';
 import { reviewCard, focusCard } from '../reviewFlow.js';
 import { openGlance } from '../glance.js';
 import { activityCard } from '../activitySheets.js';
@@ -98,7 +97,7 @@ export function homeView(ctx) {
     h('div', { class: 'stat-pills' },
       h('div', { class: 'stat-pill' }, icon('flame', 16, 'c-flame'), h('b', null, String(st.current)), h('span', null, st.current === 1 ? 'día perfecto' : 'días perfectos')),
       h('button', { class: 'stat-pill', 'aria-label': 'Abrir la tienda', onClick: () => openShop(ctx) }, icon('coin', 16, 'c-gold'), h('b', null, fmtNum(p.gold)), h('span', null, 'Gold')),
-      h('button', { class: 'stat-pill', 'aria-label': 'Ver logros', onClick: () => { ctx.ui.progress.view = 'achievements'; ctx.go('progress'); } }, icon('trophy', 16, 'c-violet'), h('b', null, `${Object.keys(state.achievements || {}).length}/${ACHIEVEMENTS.length}`), h('span', null, 'logros')),
+      h('button', { class: 'stat-pill', 'aria-label': 'Ver logros', onClick: () => { ctx.ui.progress.view = 'achievements'; ctx.go('progress'); } }, icon('trophy', 16, 'c-violet'), h('b', null, `${ACHIEVEMENTS.filter((a) => (state.achievements || {})[a.id]).length}/${ACHIEVEMENTS.length}`), h('span', null, 'logros')),
       h('div', { class: 'stat-pill' }, icon('check', 16, 'c-accent'), h('b', null, `${doneToday}/${items.length}`), h('span', null, 'hoy'))));
 
   // ── Misiones de hoy ──
@@ -182,5 +181,5 @@ export function homeView(ctx) {
 
   const recentCard = activityCard(ctx);
 
-  return h('div', { class: 'view view-home' }, top, sysMsg, hero, backupCard(ctx), reviewCard(ctx), todayCard, challengeCard(ctx), focusCard(ctx), streakCard(ctx), bossBlock, habitsCard, journalCard(ctx), goalsCard, weekCard, upcomingCard, attrCard, recentCard);
+  return h('div', { class: 'view view-home' }, top, sysMsg, hero, backupCard(ctx), reviewCard(ctx), todayCard, challengeCard(ctx), focusCard(ctx), streakCard(ctx), bossBlock, habitsCard, goalsCard, weekCard, upcomingCard, attrCard, recentCard);
 }
