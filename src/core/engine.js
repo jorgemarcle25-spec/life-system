@@ -194,7 +194,7 @@ export function deleteTask(state, id, scope = 'all', date = null) {
   if (!task) return;
   if (scope === 'occurrence' && isRecurring(task) && date) {
     if (!task.exceptions.includes(date)) task.exceptions.push(date);
-    delete state.completions[occKey(task, date)];
+    // Como al borrar la serie entera, la XP ya ganada ese día se conserva en el registro.
     delete state.subDone[occKey(task, date)];
     return;
   }
@@ -374,6 +374,7 @@ export function deleteCategory(state, id) {
   for (const t of state.tasks) strip(t);
   for (const c of Object.values(state.completions)) strip(c);
   for (const q of state.quickMissions || []) strip(q);
+  for (const x of [...(state.habits || []), ...(state.goals || []), ...(state.bosses || [])]) if (x.categoryId === id) x.categoryId = null;
 }
 
 /**

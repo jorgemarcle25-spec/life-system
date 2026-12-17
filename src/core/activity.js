@@ -1,4 +1,5 @@
 // Historial de actividad: ocultar registros o retirarlos (devolviendo su XP).
+import { catsOf } from './model.js';
 import { ledgerChange } from './engine.js';
 import { deleteEntry } from './journal.js';
 import { deleteReview } from './review.js';
@@ -51,7 +52,7 @@ export function removeActivity(state, key) {
   if (!canRemove(state, c)) throw new Error('Este registro no se puede retirar desde aquí');
   if (c.type === 'journal') return deleteEntry(state, c.date);
   if (c.type === 'review') { const before = c.xp || 0; deleteReview(state, c.date); return { changed: true, xpDelta: -before }; }
-  return ledgerChange(state, key, null, c.categoryId);
+  return ledgerChange(state, key, null, catsOf(c));
 }
 
 export function removeLabel(c) {

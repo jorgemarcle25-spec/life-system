@@ -88,6 +88,53 @@ export function emptyState(now = new Date()) {
 }
 
 /** Completa campos ausentes y migra versiones antiguas. */
+// ── Guardado compacto ──
+// Al guardar se omiten los valores vacíos o por defecto de misiones y registros
+// (casi la mitad del tamaño); al cargar, migrate() los repone. En memoria el
+// estado es siempre completo.
+const isEmpty = (v) => v === null || v === '' || v === false || (Array.isArray(v) && v.length === 0);
+function compactTask(t) {
+  const o = {};
+  for (const k in t) {
+    const v = t[k];
+    if (isEmpty(v)) continue;
+    if (k === 'recurrence' && v && v.type === 'none') continue;
+    if (k === 'categoryIds' && v.length === 1 && v[0] === t.categoryId) continue;
+    o[k] = v;
+  }
+  return o;
+}
+function compactCompletion(c) {
+  const o = {};
+  for (const k in c) {
+    const v = c[k];
+    if (k === 'key' || isEmpty(v)) continue;
+    if (k === 'minutes' && v === 0) continue;
+    if (k === 'day' && v === c.date) continue;
+    if (k === 'categoryIds' && v.length === 1 && v[0] === c.categoryId) continue;
+    o[k] = v;
+  }
+  return o;
+}
+function hydrateCompletion(c, key) {
+  if (!c || typeof c !== 'object') return;
+  c.key = key;
+  if (c.day === undefined && c.date) c.day = c.date;
+  if (c.categoryId === undefined) c.categoryId = null;
+  if (c.minutes === undefined) c.minutes = 0;
+  if (c.taskId) {
+    if (c.goalId === undefined) c.goalId = null;
+    if (c.bossId === undefined) c.bossId = null;
+    if (!Array.isArray(c.categoryIds)) c.categoryIds = c.categoryId ? [c.categoryId] : [];
+  }
+}
+/** Copia del estado lista para guardar (sin campos vacíos). */
+export function compactState(s) {
+  const completions = {};
+  for (const k in s.completions) completions[k] = compactCompletion(s.completions[k]);
+  return { ...s, tasks: s.tasks.map(compactTask), completions };
+}
+
 export function migrate(raw) {
   const base = emptyState();
   const s = { ...base, ...raw };
@@ -103,6 +150,7 @@ export function migrate(raw) {
   s.categories = Array.isArray(raw.categories) ? raw.categories : base.categories;
   s.tasks = (Array.isArray(raw.tasks) ? raw.tasks : []).map(normalizeTask);
   s.completions = raw.completions && typeof raw.completions === 'object' ? raw.completions : {};
+  for (const k in s.completions) hydrateCompletion(s.completions[k], k);
   s.subDone = raw.subDone && typeof raw.subDone === 'object' ? raw.subDone : {};
   s.templates = Array.isArray(raw.templates) ? raw.templates : [];
   s.goals = Array.isArray(raw.goals) ? raw.goals : [];

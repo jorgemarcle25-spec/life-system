@@ -122,7 +122,8 @@ export function progressView(ctx) {
   const heatStart = startOfWeek(addDays(today, -7 * 25), 1);
   const heatDays = rangeDays(heatStart, addDays(startOfWeek(today, 1), 6));
 
-  return h('div', { class: 'view view-progress' }, header, seg, summaryCard(ctx), kpis,
+  return h('div', { class: 'view view-progress' }, header, seg, summaryCard(ctx),
+    h('div', { class: 'section-label kpi-range' }, h('span', null, `Últimos ${period.label}`), h('span', { class: 'muted' }, `${fmtShort(from)} – ${fmtShort(to)}`)), kpis,
     card('Experiencia', h('span', { class: 'card-sub' }, period.id === 'year' ? 'por mes' : 'por día'), xpChart),
     card('Evolución del nivel', h('span', { class: 'card-sub' }, `Nivel ${p.level}`), lineChart(levelPoints)),
     card('Atributos', h('span', { class: 'card-sub' }, 'toca uno para ver su historial'), radar, catList),

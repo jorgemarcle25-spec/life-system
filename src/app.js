@@ -275,9 +275,14 @@ function render(tabChanged = false) {
     fab.hidden = !(ui.tab === 'home' || ui.tab === 'agenda');
     renderTabbar();
     updateBadge(ctx);
-    document.documentElement.dataset.rank = E.playerSummary(store.get()).rank.id;
-    const rc = getComputedStyle(document.querySelector('.hero') || document.documentElement).getPropertyValue('--rc');
-    if (rc) document.documentElement.style.setProperty('--rank-c', rc.trim());
+    // El color del rango sólo se recalcula cuando cambia (getComputedStyle fuerza un recálculo de estilos).
+    const rank = E.playerSummary(store.get()).rank.id;
+    if (rank !== document.documentElement.dataset.rank || !document.documentElement.style.getPropertyValue('--rank-c')) {
+      document.documentElement.dataset.rank = rank;
+      const hero = document.querySelector('.hero');
+      const rc = hero && getComputedStyle(hero).getPropertyValue('--rc');
+      if (rc) document.documentElement.style.setProperty('--rank-c', rc.trim());
+    }
   });
 }
 
@@ -415,7 +420,15 @@ if (err) toast(err, { tone: 'error', timeout: 8000 });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  // Al volver a la app se busca una versión nueva; cuando se instala, se ofrece recargar.
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) { hadController = true; return; }
+    toast('✨ Hay una versión nueva de LIFE SYSTEM', { action: { label: 'Actualizar', fn: () => { store.flush(); location.reload(); } }, timeout: 20000 });
+  });
+  navigator.serviceWorker.register('./sw.js').then((reg) => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
 }
 
 // Acceso para pruebas en consola

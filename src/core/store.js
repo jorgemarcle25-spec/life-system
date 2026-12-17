@@ -1,9 +1,11 @@
 // Almacén con guardado automático, historial para deshacer y copias de seguridad locales.
-import { emptyState, migrate } from './model.js';
+import { emptyState, migrate, compactState } from './model.js';
 
 const KEY = 'lifesystem.state.v1';
 const BACKUPS_KEY = 'lifesystem.backups.v1';
 const MAX_UNDO = 50;
+// Memoria máxima del historial de deshacer (caracteres): con muchos datos se guardan menos pasos.
+const UNDO_BUDGET = 6_000_000;
 const MAX_BACKUPS = 7;
 // Presupuesto (en caracteres) para datos + copias: Safari limita localStorage a ~5 MB.
 export const STORAGE_BUDGET = 2_400_000;
@@ -29,7 +31,7 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
   // Guardar los datos siempre tiene prioridad sobre las copias locales:
   // si no cabe, se liberan copias antiguas y se reintenta.
   function persist() {
-    const data = JSON.stringify(state);
+    const data = serialize();
     try { storage.setItem(KEY, data); return true; } catch {}
     try {
       const list = JSON.parse(storage.getItem(BACKUPS_KEY) || '[]');
@@ -58,6 +60,26 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
     if (lastError && onError) { const e = lastError; lastError = null; onError(e); }
   }
 
+  // La última serialización se reutiliza como copia para deshacer en el siguiente cambio.
+  let cache = { rev: -1, str: '' };
+  const serialize = () => {
+    if (cache.rev === rev) return cache.str;
+    const str = JSON.stringify(compactState(state));
+    cache = { rev, str };
+    return str;
+  };
+  let undoSize = 0;
+  function pushUndo(label, snapshot) {
+    undoStack.push({ label, snapshot });
+    undoSize += snapshot.length;
+    while (undoStack.length > 1 && (undoStack.length > MAX_UNDO || undoSize > UNDO_BUDGET)) undoSize -= undoStack.shift().snapshot.length;
+  }
+  function popUndo() {
+    const e = undoStack.pop();
+    if (e) undoSize -= e.snapshot.length;
+    return e;
+  }
+
   const notify = (meta) => { rev++; listeners.forEach((fn) => fn(state, meta)); };
 
   return {
@@ -72,7 +94,7 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
      * se restaura y no se guarda nada. Cada commit puede deshacerse.
      */
     commit(label, fn) {
-      const snapshot = JSON.stringify(state);
+      const snapshot = serialize();
       let result;
       let extra;
       try {
@@ -80,11 +102,11 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
         // Reglas derivadas (p. ej. bonificación de racha) dentro del mismo cambio atómico
         if (afterMutate) extra = afterMutate(state, label);
       } catch (e) {
-        state = JSON.parse(snapshot);
+        state = migrate(JSON.parse(snapshot));
         throw e;
       }
-      undoStack.push({ label, snapshot });
-      if (undoStack.length > MAX_UNDO) undoStack.shift();
+      cache.rev = -1;
+      pushUndo(label, snapshot);
       save();
       notify({ label, extra });
       return result;
@@ -93,9 +115,10 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
     canUndo: () => undoStack.length > 0,
     undoLabel: () => (undoStack.length ? undoStack[undoStack.length - 1].label : null),
     undo() {
-      const entry = undoStack.pop();
+      const entry = popUndo();
       if (!entry) return null;
-      state = JSON.parse(entry.snapshot);
+      state = migrate(JSON.parse(entry.snapshot));
+      cache.rev = -1;
       save();
       notify({ label: 'undo', undone: entry.label });
       return entry.label;
@@ -103,8 +126,9 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
 
     /** Sustituye todo el estado (importación / restauración / borrado). */
     replace(next, label = 'replace') {
-      undoStack.push({ label, snapshot: JSON.stringify(state) });
+      pushUndo(label, serialize());
       state = migrate(next);
+      cache.rev = -1;
       flush();
       notify({ label });
     },
@@ -120,7 +144,7 @@ export function createStore(storage = globalThis.localStorage, { now = () => new
     createBackup(reason = 'manual') {
       flush();
       const list = this.listBackups();
-      const data = JSON.stringify(state);
+      const data = serialize();
       list.unshift({ id: String(now().getTime()), at: now().toISOString(), reason, data });
       while (list.length > MAX_BACKUPS) list.pop();
       // Sólo las copias que quepan en el presupuesto junto a los datos (al menos la más reciente).

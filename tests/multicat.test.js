@@ -47,3 +47,13 @@ test('un atributo inexistente no valida', () => {
   const s = emptyState();
   assert.throws(() => E.addTask(s, { date: T, title: 'X', categoryIds: [s.categories[0].id, 'nope'] }));
 });
+
+test('eliminar un solo día de una recurrente completada conserva su XP', () => {
+  const s = emptyState();
+  const t = E.addTask(s, { date: T, title: 'Diaria', type: 'recurring', recurrence: { type: 'daily', interval: 1 } });
+  E.setComplete(s, t.id, T, true);
+  const before = E.playerSummary(s).total;
+  E.deleteTask(s, t.id, 'occurrence', T);
+  assert.equal(E.playerSummary(s).total, before);
+  assert.equal(E.itemsOn(s, T).length, 0);
+});

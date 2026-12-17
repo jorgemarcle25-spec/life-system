@@ -59,6 +59,8 @@ sw.js                   Funcionamiento sin conexión
 - Si editas una misión puntual ya completada, su XP se sincroniza con el cambio, sin duplicarse. En las recurrentes, las ocurrencias pasadas conservan la XP que ganaron.
 - Eliminar una misión o una categoría conserva la XP ya ganada. Las misiones incumplidas nunca restan.
 - Una misión puede tener **varios atributos**: al completarla, cada atributo recibe la XP completa de la misión (tu XP total y el Gold sólo cuentan una vez).
+- **Guardado compacto:** al guardar se omiten los campos vacíos (los datos ocupan la mitad) y el historial de deshacer limita su memoria, para que años de uso quepan en el iPhone.
+- **Actualizaciones:** al abrir la app se busca una versión nueva y aparece «Actualizar» para recargarla sin cerrar la app.
 - **Borrado rápido:** desliza una misión hacia la izquierda para ver «Eliminar» (o deslízala del todo para borrarla al momento), o mantenla pulsada para abrir un menú con Eliminar, Mover y Editar. Siempre se puede deshacer.
 - Cada cambio es atómico: si falla una validación, no se guarda nada. Todo se puede deshacer, también con Cmd/Ctrl+Z.
 - El Gold se calcula como `floor(XP total / 10)` menos lo gastado, así que los restos se acumulan.

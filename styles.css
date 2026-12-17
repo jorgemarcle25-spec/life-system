@@ -1275,3 +1275,6 @@ html.reduce-motion .boss-art * { animation: none !important; }
 .swipe.is-swiping .swipe-del, .swipe.is-open .swipe-del { visibility: visible; }
 .swipe.is-armed .swipe-del { background: #e0303f; }
 .swipe.is-armed .swipe-del span { font-weight: 800; }
+
+.chips.chips-wrap { flex-wrap: wrap; overflow: visible; }
+.section-label.kpi-range { display: flex; justify-content: space-between; margin: 6px 2px -2px; }

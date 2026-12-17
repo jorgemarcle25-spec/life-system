@@ -170,7 +170,7 @@ export function openTaskEditor(ctx, task, defaults = {}) {
         statusBlock,
         titleInput,
         field('Tipo de misión', typeChips),
-        field('Atributos', multiChipGroup(catOptions, d.categoryIds, (v) => { d.categoryIds = v; d.categoryId = v[0] || null; }, { className: 'chips-scroll' }), state.categories.length ? 'Puedes elegir varios: la XP sube en todos ellos.' : 'Crea categorías en Perfil.'),
+        field('Atributos', multiChipGroup(catOptions, d.categoryIds, (v) => { d.categoryIds = v; d.categoryId = v[0] || null; }, { className: 'chips-wrap' }), state.categories.length ? 'Puedes elegir varios: la XP sube en todos ellos.' : 'Crea categorías en Perfil.'),
         h('div', { class: 'grid-2' },
           field('Dificultad', diffSelect),
           field('Prioridad', h('select', { class: 'input', onChange: (e) => (d.priority = e.target.value) }, PRIORITIES.map((p) => h('option', { value: p.id, selected: p.id === d.priority ? true : null }, p.label))))),
