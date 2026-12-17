@@ -321,7 +321,7 @@ input[type='date']::-webkit-date-and-time-value, input[type='time']::-webkit-dat
 .chips-scroll { flex-wrap: nowrap; overflow-x: auto; margin: 0 -18px; padding: 2px 18px; scrollbar-width: none; }
 .chips-scroll::-webkit-scrollbar { display: none; }
 .chip { --chip-color: var(--accent); flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--border); font-size: 14px; font-weight: 550; color: var(--text-2); transition: all 0.15s; }
-.chip[aria-checked='true'] { color: var(--text); border-color: color-mix(in srgb, var(--chip-color) 70%, transparent); background: color-mix(in srgb, var(--chip-color) 16%, var(--surface-2)); }
+.chip[aria-checked='true'], .chip[aria-pressed='true'] { color: var(--text); border-color: color-mix(in srgb, var(--chip-color) 70%, transparent); background: color-mix(in srgb, var(--chip-color) 16%, var(--surface-2)); }
 .xp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 14px; background: linear-gradient(90deg, rgba(79, 140, 255, 0.1), rgba(155, 107, 255, 0.06)); border: 1px solid rgba(79, 140, 255, 0.22); }
 .xp-row-main { display: flex; align-items: center; gap: 12px; }
 .xp-row-label { font-size: 13px; color: var(--text-2); font-weight: 600; }
@@ -1265,3 +1265,13 @@ html.reduce-motion .boss-art * { animation: none !important; }
 .qp-daily.on { border-color: rgba(47, 210, 122, 0.45); background: rgba(47, 210, 122, 0.1); opacity: 1; }
 .qp-daily.on small { color: var(--success); }
 .qp-empty { text-align: center; padding: 20px 0; display: grid; gap: 10px; justify-items: center; }
+
+/* ── Deslizar para borrar ── */
+.swipe { position: relative; border-radius: 14px; overflow: hidden; }
+.swipe > .task-row { z-index: 1; touch-action: pan-y; background-color: var(--surface-2); }
+.swipe > .task-row.is-done { opacity: 1; }
+.swipe > .task-row.is-done > * { opacity: 0.55; }
+.swipe-del { position: absolute; inset: 0 0 0 auto; width: 100%; display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding-right: 18px; border: 0; color: #fff; font: inherit; font-weight: 600; font-size: 14px; background: var(--danger); visibility: hidden; transition: background 0.15s; }
+.swipe.is-swiping .swipe-del, .swipe.is-open .swipe-del { visibility: visible; }
+.swipe.is-armed .swipe-del { background: #e0303f; }
+.swipe.is-armed .swipe-del span { font-weight: 800; }

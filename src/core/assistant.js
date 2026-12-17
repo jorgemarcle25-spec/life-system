@@ -1,3 +1,4 @@
+import { catsOf } from './model.js';
 // Asistente del Sistema: análisis local (sin internet) que PROPONE cambios.
 // Nada se aplica sin que el jugador toque «Aplicar».
 import * as E from './engine.js';
@@ -237,8 +238,8 @@ export function analyze(state, today, now = new Date()) {
   // 5. Atributo descuidado
   const since = addDays(today, -14);
   const recent = Object.values(state.completions).filter((c) => c.day >= since);
-  const neglected = state.categories.filter((c) => !recent.some((x) => x.categoryId === c.id));
-  const planned = new Set(week.flatMap((d) => loads[d].items.map((i) => i.task.categoryId)));
+  const neglected = state.categories.filter((c) => !recent.some((x) => catsOf(x).includes(c.id)));
+  const planned = new Set(week.flatMap((d) => loads[d].items.flatMap((i) => catsOf(i.task))));
   const cat = neglected.find((c) => !planned.has(c.id));
   if (cat && Object.keys(state.completions).length >= 5) {
     out.push({ id: `cat-${cat.id}`, icon: cat.icon, tone: 'violet', title: `${cat.name} lleva 2 semanas sin avanzar`,

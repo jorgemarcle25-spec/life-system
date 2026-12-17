@@ -1,7 +1,8 @@
 import { createStore } from './core/store.js';
-import { today as todayISO } from './core/dates.js';
+import { today as todayISO, addDays } from './core/dates.js';
 import * as E from './core/engine.js';
-import { h, icon, toast, haptic, setHaptics, closeTopSheet, hasOpenSheet, fmtNum } from './ui/dom.js';
+import { h, icon, toast, haptic, setHaptics, closeTopSheet, hasOpenSheet, fmtNum, choose } from './ui/dom.js';
+import { isRecurring } from './core/recurrence.js';
 import { setAnimations, xpFloat, celebrate, systemWindow, burst, achievementBanner, bossHit } from './ui/fx.js';
 import { toggleHabit } from './core/habits.js';
 import { syncStreaks } from './core/streaks.js';
@@ -124,6 +125,35 @@ const actions = {
     }
   },
   openEditor(task, defaults) { openTaskEditor(ctx, task, defaults); },
+  /** Borrado rápido (deslizar o mantener pulsado). Sin confirmación: se puede deshacer. */
+  async removeTask(task, date) {
+    let scope = 'all';
+    if (isRecurring(task)) {
+      scope = await choose({ title: `Eliminar «${task.title}»`, message: 'Es una misión que se repite. La XP ya conseguida se conserva.', options: [
+        { id: 'occurrence', label: 'Sólo este día', danger: true },
+        { id: 'all', label: 'Todos los días', danger: true },
+      ] });
+      if (!scope) return false;
+    }
+    try { store.commit('Eliminar misión', (s) => E.deleteTask(s, task.id, scope, date)); }
+    catch (e) { toast(e.message, { tone: 'error' }); return false; }
+    haptic('success');
+    toast(scope === 'occurrence' ? 'Misión quitada de este día' : 'Misión eliminada', { action: { label: 'Deshacer', fn: () => actions.undo() }, timeout: 5000 });
+    return true;
+  },
+  /** Menú de pulsación larga sobre una misión. */
+  async taskMenu(task, date) {
+    haptic('heavy');
+    const pick = await choose({ title: task.title, options: [
+      { id: 'del', label: '🗑 Eliminar', danger: true },
+      ...(date !== currentDay ? [{ id: 'today', label: '📅 Mover a hoy' }] : [{ id: 'tomorrow', label: '⏭ Pasar a mañana' }]),
+      { id: 'edit', label: '✏️ Editar' },
+    ] });
+    if (pick === 'del') actions.removeTask(task, date);
+    else if (pick === 'today') actions.move(task.id, date, currentDay);
+    else if (pick === 'tomorrow') actions.move(task.id, date, addDays(currentDay, 1));
+    else if (pick === 'edit') openTaskEditor(ctx, task, { date });
+  },
   toggleHabit(habitId, date, anchorEl) {
     const key = `habit:${habitId}@${date}`;
     if (toggleLock.has(key)) return;

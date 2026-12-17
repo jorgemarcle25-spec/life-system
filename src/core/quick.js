@@ -3,7 +3,7 @@ import { uid } from './model.js';
 import { addTask, buildTask, ValidationError } from './engine.js';
 import { validateTask } from './model.js';
 
-const FIELDS = ['title', 'notes', 'type', 'categoryId', 'difficulty', 'priority', 'xp', 'xpManual', 'time', 'duration'];
+const FIELDS = ['title', 'notes', 'type', 'categoryId', 'categoryIds', 'difficulty', 'priority', 'xp', 'xpManual', 'time', 'duration'];
 
 export function normalizeQuick(q) {
   const out = { id: q.id || uid() };
@@ -14,6 +14,7 @@ export function normalizeQuick(q) {
   out.priority = q.priority || 'medium';
   out.xpManual = !!q.xpManual;
   out.subtasks = Array.isArray(q.subtasks) ? q.subtasks.map((s) => String(typeof s === 'string' ? s : s && s.title || '').trim()).filter(Boolean) : [];
+  out.categoryIds = Array.isArray(q.categoryIds) ? [...q.categoryIds] : null;
   out.uses = Number(q.uses) || 0;
   out.lastUsed = q.lastUsed || null;
   return out;

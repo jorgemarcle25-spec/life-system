@@ -121,14 +121,24 @@ export function migrate(raw) {
   return s;
 }
 
+/** Atributos de una misión o registro (varios posibles; el primero es el principal). */
+export function catsOf(x) {
+  if (!x) return [];
+  if (Array.isArray(x.categoryIds) && x.categoryIds.length) return x.categoryIds;
+  return x.categoryId ? [x.categoryId] : [];
+}
+const uniqCats = (t) => [...new Set([...(Array.isArray(t.categoryIds) ? t.categoryIds : []), ...(t.categoryId && !(Array.isArray(t.categoryIds) && t.categoryIds.length) ? [t.categoryId] : [])].filter(Boolean))];
+
 export function normalizeTask(t) {
+  const cats = uniqCats(t);
   return {
     id: t.id || uid(),
     title: String(t.title || '').trim(),
     description: t.description || '',
     notes: t.notes || '',
     type: t.type || 'daily',
-    categoryId: t.categoryId || null,
+    categoryId: cats[0] || null,
+    categoryIds: cats,
     difficulty: t.difficulty || 'normal',
     priority: t.priority || 'medium',
     xp: Number.isFinite(t.xp) ? t.xp : 50,
@@ -162,7 +172,7 @@ export function validateTask(t, state) {
   if (!DIFFICULTIES.some((d) => d.id === t.difficulty)) e.push('Dificultad no válida.');
   if (!MISSION_TYPES.some((d) => d.id === t.type)) e.push('Tipo de misión no válido.');
   if (!PRIORITIES.some((d) => d.id === t.priority)) e.push('Prioridad no válida.');
-  if (t.categoryId && state && !state.categories.some((c) => c.id === t.categoryId)) e.push('La categoría no existe.');
+  if (state && catsOf(t).some((id) => !state.categories.some((c) => c.id === id))) e.push('La categoría no existe.');
   if (t.goalId && state && !(state.goals || []).some((g) => g.id === t.goalId)) e.push('El objetivo asociado no existe.');
   if (t.bossId && state && !(state.bosses || []).some((b) => b.id === t.bossId)) e.push('El Boss asociado no existe.');
   const r = t.recurrence;

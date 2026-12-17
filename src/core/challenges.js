@@ -1,3 +1,4 @@
+import { catsOf } from './model.js';
 // Retos diarios del Sistema: tres retos que cambian cada día, elegidos de forma
 // determinista a partir de la fecha. La recompensa vive en el registro
 // (`challenge@fecha@id`) y se sincroniza sola, como la racha: si dejas de cumplir
@@ -20,7 +21,7 @@ export const CHALLENGES = [
   { id: 'missions5', icon: '🗡️', title: 'Completa 5 misiones', target: 5, xp: 40, measure: (s, d) => todayMissions(s, d).length },
   { id: 'hard', icon: '🔥', title: 'Completa una misión difícil o superior', target: 1, xp: 35, measure: (s, d) => todayMissions(s, d).filter((c) => (c.xp || 0) >= ((s.settings.progression.difficultyXp || {}).hard ?? 100)).length },
   { id: 'morning', icon: '🌅', title: 'Completa 2 misiones antes de las 12:00', target: 2, xp: 30, measure: (s, d) => todayMissions(s, d).filter((c) => c.at && localHour(c.at) < 12).length },
-  { id: 'variety', icon: '🎲', title: 'Completa misiones de 2 atributos distintos', target: 2, xp: 30, measure: (s, d) => new Set(todayMissions(s, d).map((c) => c.categoryId).filter(Boolean)).size },
+  { id: 'variety', icon: '🎲', title: 'Completa misiones de 2 atributos distintos', target: 2, xp: 30, measure: (s, d) => new Set(todayMissions(s, d).flatMap((c) => catsOf(c))).size },
   { id: 'focus', icon: '⏱️', title: 'Suma 60 minutos de misiones', target: 60, unit: 'min', xp: 35, measure: (s, d) => todayMissions(s, d).reduce((a, c) => a + (c.minutes || 0), 0) },
   { id: 'priority', icon: '🎯', title: 'Completa una misión de prioridad alta', target: 1, xp: 30, measure: (s, d) => todayMissions(s, d).filter((c) => { const t = findTask(s, c.taskId); return t && (t.priority === 'high' || t.priority === 'critical'); }).length },
   { id: 'xp150', icon: '⚡', title: 'Gana 150 XP con misiones y hábitos', target: 150, unit: 'XP', xp: 40, measure: (s, d) => todayMissions(s, d).concat(todayHabits(s, d)).reduce((a, c) => a + (c.xp || 0), 0) },

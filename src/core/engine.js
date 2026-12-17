@@ -3,7 +3,7 @@
 import { occursOn, isRecurring } from './recurrence.js';
 import { levelInfo, rankFor, goldEarned, xpForDifficulty } from './progression.js';
 import { toISO, addDays, rangeDays, weekDays, diffDays } from './dates.js';
-import { uid, normalizeTask, validateTask, PRIORITIES } from './model.js';
+import { uid, normalizeTask, validateTask, PRIORITIES, catsOf } from './model.js';
 
 /** Clave única de una ocurrencia: una misión puntual sólo puede completarse una vez. */
 export const occKey = (task, date) => (isRecurring(task) ? `${task.id}@${date}` : task.id);
@@ -23,7 +23,7 @@ export function totalXp(state) {
 export function categoryXp(state) {
   const map = {};
   for (const c of state.categories) map[c.id] = 0;
-  for (const c of Object.values(state.completions)) if (c.categoryId && c.categoryId in map) map[c.categoryId] += c.xp || 0;
+  for (const c of Object.values(state.completions)) for (const id of catsOf(c)) if (id in map) map[id] += c.xp || 0;
   return map;
 }
 
@@ -62,7 +62,8 @@ export function ledgerChange(state, key, entry, categoryId) {
   const wasDone = !!state.completions[key];
   const before = playerSummary(state);
   if (!!entry === wasDone) return { changed: false, done: wasDone, xpDelta: 0, before, after: before };
-  const catBefore = categoryId ? categorySummaries(state).find((c) => c.id === categoryId) : null;
+  const ids = (Array.isArray(categoryId) ? categoryId : [categoryId]).filter(Boolean);
+  const catBefore = ids.length ? categorySummaries(state).filter((c) => ids.includes(c.id)) : [];
   let xpDelta;
   if (entry) {
     state.completions[key] = { ...entry, key };
@@ -72,7 +73,9 @@ export function ledgerChange(state, key, entry, categoryId) {
     delete state.completions[key];
   }
   const after = playerSummary(state);
-  const catAfter = categoryId ? categorySummaries(state).find((c) => c.id === categoryId) : null;
+  const catAfter = ids.length ? categorySummaries(state).filter((c) => ids.includes(c.id)) : [];
+  // El atributo que sube de nivel (si alguno lo hace); si no, el principal.
+  const upCat = catAfter.find((a) => { const b = catBefore.find((x) => x.id === a.id); return b && a.level > b.level; });
   return {
     changed: true,
     done: !!entry,
@@ -82,8 +85,8 @@ export function ledgerChange(state, key, entry, categoryId) {
     after,
     leveledUp: after.level > before.level,
     rankUp: after.rank.id !== before.rank.id && after.level > before.level,
-    category: catAfter,
-    categoryLeveledUp: !!(catBefore && catAfter && catAfter.level > catBefore.level),
+    category: upCat || catAfter[0] || null,
+    categoryLeveledUp: !!upCat,
   };
 }
 
@@ -109,10 +112,11 @@ export function setComplete(state, taskId, date, force, now = new Date()) {
     at: now.toISOString(),
     xp: task.xp,
     categoryId: task.categoryId,
+    categoryIds: catsOf(task),
     minutes: task.duration || 0,
     type: task.type,
   } : null;
-  return ledgerChange(state, key, entry, task.categoryId);
+  return ledgerChange(state, key, entry, catsOf(task));
 }
 
 export function toggleSubtask(state, taskId, date, subId) {
@@ -158,7 +162,7 @@ export function updateTask(state, id, patch) {
     const c = state.completions[id];
     if (c && !isRec) {
       // Misión puntual completada y editada: su recompensa sigue a la definición.
-      Object.assign(c, { xp: t.xp, categoryId: t.categoryId, goalId: t.goalId || null, bossId: t.bossId || null, title: t.title, minutes: t.duration || 0, type: t.type, date: t.date });
+      Object.assign(c, { xp: t.xp, categoryId: t.categoryId, categoryIds: catsOf(t), goalId: t.goalId || null, bossId: t.bossId || null, title: t.title, minutes: t.duration || 0, type: t.type, date: t.date });
     } else if (c && isRec) {
       // Pasa a recurrente: el completado se asigna a la ocurrencia de su fecha.
       const nk = `${id}@${c.date}`;
@@ -258,7 +262,7 @@ export function sortItems(items) {
 }
 
 export function matchesFilters(task, done, f = {}) {
-  if (f.categoryId && task.categoryId !== f.categoryId) return false;
+  if (f.categoryId && !catsOf(task).includes(f.categoryId)) return false;
   if (f.priority && task.priority !== f.priority) return false;
   if (f.type && task.type !== f.type) return false;
   if (f.status === 'pending' && done) return false;
@@ -316,7 +320,7 @@ export function duplicateWeek(state, weekStartISO) {
   return n;
 }
 
-const TEMPLATE_FIELDS = ['title', 'description', 'notes', 'type', 'categoryId', 'difficulty', 'priority', 'xp', 'xpManual', 'time', 'duration'];
+const TEMPLATE_FIELDS = ['title', 'description', 'notes', 'type', 'categoryId', 'categoryIds', 'difficulty', 'priority', 'xp', 'xpManual', 'time', 'duration'];
 
 export function saveWeekTemplate(state, weekStartISO, name) {
   if (!name || !name.trim()) throw new ValidationError(['La plantilla necesita un nombre.']);
@@ -341,6 +345,7 @@ export function applyTemplate(state, templateId, weekStartISO) {
     const input = {};
     for (const f of TEMPLATE_FIELDS) input[f] = it[f];
     if (input.categoryId && !state.categories.some((c) => c.id === input.categoryId)) input.categoryId = null;
+    if (Array.isArray(input.categoryIds)) input.categoryIds = input.categoryIds.filter((id) => state.categories.some((c) => c.id === id));
     addTask(state, { ...input, date: addDays(weekStartISO, it.offset), subtasks: (it.subtasks || []).map((title) => ({ title })) });
   }
   return tpl.items.length;
@@ -362,8 +367,13 @@ export function saveCategory(state, cat) {
 /** Elimina una categoría: sus misiones quedan sin categoría; la XP general se conserva. */
 export function deleteCategory(state, id) {
   state.categories = state.categories.filter((c) => c.id !== id);
-  for (const t of state.tasks) if (t.categoryId === id) t.categoryId = null;
-  for (const c of Object.values(state.completions)) if (c.categoryId === id) c.categoryId = null;
+  const strip = (x) => {
+    if (Array.isArray(x.categoryIds)) x.categoryIds = x.categoryIds.filter((k) => k !== id);
+    if (x.categoryId === id) x.categoryId = (x.categoryIds && x.categoryIds[0]) || null;
+  };
+  for (const t of state.tasks) strip(t);
+  for (const c of Object.values(state.completions)) strip(c);
+  for (const q of state.quickMissions || []) strip(q);
 }
 
 /**
@@ -429,9 +439,11 @@ export function weekProgress(state, iso) {
 export function categoryBreakdown(state, from, to) {
   const out = {};
   for (const c of completionsInRange(state, from, to)) {
-    const k = c.categoryId || '_none';
-    out[k] = out[k] || { xp: 0, count: 0, minutes: 0 };
-    out[k].xp += c.xp || 0; out[k].count++; out[k].minutes += c.minutes || 0;
+    const ks = catsOf(c);
+    for (const k of ks.length ? ks : ['_none']) {
+      out[k] = out[k] || { xp: 0, count: 0, minutes: 0 };
+      out[k].xp += c.xp || 0; out[k].count++; out[k].minutes += c.minutes || 0;
+    }
   }
   return out;
 }
@@ -443,7 +455,7 @@ export function statsCSV(state, from, to) {
   const rows = [['Fecha', 'XP', 'Misiones completadas', 'Minutos', ...cats.map((c) => `XP ${c.name}`)].map(esc).join(';')];
   for (const d of rangeDays(from, to)) {
     const list = Object.values(state.completions).filter((c) => c.day === d);
-    const perCat = cats.map((c) => list.filter((x) => x.categoryId === c.id).reduce((a, x) => a + x.xp, 0));
+    const perCat = cats.map((c) => list.filter((x) => catsOf(x).includes(c.id)).reduce((a, x) => a + x.xp, 0));
     rows.push([d, list.reduce((a, x) => a + x.xp, 0), list.length, list.reduce((a, x) => a + (x.minutes || 0), 0), ...perCat].join(';'));
   }
   return rows.join('\n');

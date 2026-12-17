@@ -1,3 +1,4 @@
+import { catsOf } from './model.js';
 // Resúmenes automáticos y estadísticas por categoría.
 import { addDays, rangeDays, startOfWeek, startOfMonth, endOfMonth, addMonths, fmtShort, fmtDuration } from './dates.js';
 import { completionsInRange, completionRate, categorySummaries } from './engine.js';
@@ -44,7 +45,7 @@ export function periodSummary(state, kind, iso, today) {
   const activeDays = Object.keys(byDay).length;
 
   const catXp = {};
-  for (const c of list) if (c.categoryId) catXp[c.categoryId] = (catXp[c.categoryId] || 0) + c.xp;
+  for (const c of list) for (const id of catsOf(c)) catXp[id] = (catXp[id] || 0) + c.xp;
   const cats = state.categories.map((c) => ({ ...c, xp: catXp[c.id] || 0 })).sort((a, b) => b.xp - a.xp);
   const top = cats[0] && cats[0].xp > 0 ? cats[0] : null;
   const neglected = cats.filter((c) => c.xp === 0);
@@ -88,7 +89,7 @@ export function summaryLines(s, state) {
 
 /** Historial de una categoría: XP acumulada por semana y últimas entradas. */
 export function categoryHistory(state, categoryId, today, weeks = 12) {
-  const entries = Object.values(state.completions).filter((c) => c.categoryId === categoryId);
+  const entries = Object.values(state.completions).filter((c) => catsOf(c).includes(categoryId));
   const summary = categorySummaries(state).find((c) => c.id === categoryId);
   const start = startOfWeek(addDays(today, -7 * (weeks - 1)), 1);
   let acc = entries.filter((c) => c.day < start).reduce((a, c) => a + c.xp, 0);

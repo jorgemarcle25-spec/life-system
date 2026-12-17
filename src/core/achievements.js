@@ -1,3 +1,4 @@
+import { catsOf } from './model.js';
 // Logros por rarezas. Se calculan a partir de los datos reales y, una vez
 // desbloqueados, son permanentes. Cada logro da Gold extra según su rareza.
 import { playerSummary, categorySummaries } from './engine.js';
@@ -85,7 +86,7 @@ export function achievementStats(state, today) {
     if (c.type === 'habit') habitLogs++;
     if (c.type === 'goal') goalsDone++;
     minutes += c.minutes || 0;
-    if (c.categoryId && c.xp > 0) cats.add(c.categoryId);
+    if (c.xp > 0) for (const id of catsOf(c)) cats.add(id);
     byDay[c.day] = (byDay[c.day] || 0) + (c.xp || 0);
   }
   const p = playerSummary(state);

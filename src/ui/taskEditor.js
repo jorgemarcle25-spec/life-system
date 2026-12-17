@@ -1,5 +1,5 @@
-import { h, icon, openSheet, field, chipGroup, choose, haptic, fmtNum } from './dom.js';
-import { MISSION_TYPES, PRIORITIES, RECURRENCE_TYPES, uid } from '../core/model.js';
+import { h, icon, openSheet, field, chipGroup, multiChipGroup, choose, haptic, fmtNum } from './dom.js';
+import { MISSION_TYPES, PRIORITIES, RECURRENCE_TYPES, uid, catsOf } from '../core/model.js';
 import { DIFFICULTIES, xpForDifficulty } from '../core/progression.js';
 import { isRecurring, describeRecurrence } from '../core/recurrence.js';
 import { bossStatus } from '../core/bosses.js';
@@ -33,6 +33,8 @@ export function openTaskEditor(ctx, task, defaults = {}) {
   if (!task && defaults.preset) Object.assign(d, JSON.parse(JSON.stringify(defaults.preset)));
   if (quickMode) { d.xp = d.xp || 0; d.description = d.description || ''; d.notes = d.notes || ''; }
   d.recurrence = { type: 'none', interval: 1, days: [], until: null, ...d.recurrence };
+  d.categoryIds = catsOf(d).filter((id) => state.categories.some((c) => c.id === id));
+  d.categoryId = d.categoryIds[0] || null;
   const table = state.settings.progression.difficultyXp;
   const autoXp = () => xpForDifficulty(d.difficulty, table);
 
@@ -168,7 +170,7 @@ export function openTaskEditor(ctx, task, defaults = {}) {
         statusBlock,
         titleInput,
         field('Tipo de misión', typeChips),
-        field('Categoría', chipGroup(catOptions, d.categoryId, (v) => (d.categoryId = v), { allowNone: true, className: 'chips-scroll' }), state.categories.length ? 'Toca de nuevo para quitarla.' : 'Crea categorías en Perfil.'),
+        field('Atributos', multiChipGroup(catOptions, d.categoryIds, (v) => { d.categoryIds = v; d.categoryId = v[0] || null; }, { className: 'chips-scroll' }), state.categories.length ? 'Puedes elegir varios: la XP sube en todos ellos.' : 'Crea categorías en Perfil.'),
         h('div', { class: 'grid-2' },
           field('Dificultad', diffSelect),
           field('Prioridad', h('select', { class: 'input', onChange: (e) => (d.priority = e.target.value) }, PRIORITIES.map((p) => h('option', { value: p.id, selected: p.id === d.priority ? true : null }, p.label))))),

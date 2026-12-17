@@ -1,7 +1,7 @@
 import { h, icon, fmtNum, haptic } from './dom.js';
 import { fmtShort, fmtDuration, diffDays } from '../core/dates.js';
 import { isRecurring } from '../core/recurrence.js';
-import { MISSION_TYPES, PRIORITIES } from '../core/model.js';
+import { MISSION_TYPES, PRIORITIES, catsOf } from '../core/model.js';
 
 export const typeLabel = (id) => (MISSION_TYPES.find((t) => t.id === id) || {}).label || '';
 export const prioLabel = (id) => (PRIORITIES.find((t) => t.id === id) || {}).label || '';
@@ -38,14 +38,15 @@ export function card(title, right, ...children) {
  */
 export function taskRow(ctx, item, opts = {}) {
   const { task, date, done } = item;
-  const cat = ctx.state.categories.find((c) => c.id === task.categoryId);
+  const cats = catsOf(task).map((id) => ctx.state.categories.find((c) => c.id === id)).filter(Boolean);
   const subTotal = task.subtasks.length;
   const subDoneCount = item.subDone.filter((id) => task.subtasks.some((s) => s.id === id)).length;
   const meta = [];
   if (opts.showDate) meta.push(h('span', { class: 'meta' }, fmtShort(date)));
   if (task.time) meta.push(h('span', { class: 'meta' }, icon('clock', 12), task.time));
   if (task.duration) meta.push(h('span', { class: 'meta' }, fmtDuration(task.duration)));
-  if (cat) meta.push(h('span', { class: 'meta meta-cat' }, h('i', { class: 'dot', style: { background: cat.color } }), `${cat.icon} ${cat.name}`));
+  if (cats.length === 1) meta.push(h('span', { class: 'meta meta-cat' }, h('i', { class: 'dot', style: { background: cats[0].color } }), `${cats[0].icon} ${cats[0].name}`));
+  else if (cats.length > 1) meta.push(h('span', { class: 'meta meta-cat', title: cats.map((c) => c.name).join(', ') }, cats.map((c) => c.icon).join(' ')));
   if (isRecurring(task)) meta.push(h('span', { class: 'meta', title: 'Recurrente' }, icon('repeat', 12)));
   if (subTotal) meta.push(h('span', { class: 'meta' }, icon('list', 12), `${subDoneCount}/${subTotal}`));
   if (task.due && !done) {
@@ -73,7 +74,88 @@ export function taskRow(ctx, item, opts = {}) {
     meta.length ? h('div', { class: 'task-meta' }, meta) : null),
   opts.onMoveToday ? h('button', { class: 'btn btn-ghost btn-xs', onClick: (e) => { e.stopPropagation(); opts.onMoveToday(); } }, 'A hoy') : null,
   h('div', { class: `task-xp ${done ? 'earned' : ''}` }, `${fmtNum(task.xp)}`, h('small', null, 'XP')));
-  return row;
+  if (!ctx.actions.removeTask) return row;
+  const del = h('button', { class: 'swipe-del', 'aria-label': `Eliminar ${task.title}`, tabindex: '-1', onClick: async (e) => {
+    e.stopPropagation();
+    const ok = await ctx.actions.removeTask(task, date);
+    if (!ok) closeSwipe();
+  } }, icon('trash', 18), h('span', null, 'Eliminar'));
+  const wrap = h('div', { class: 'swipe' }, del, row);
+  swipeable(wrap, row, () => ctx.actions.removeTask(task, date), () => ctx.actions.taskMenu(task, date));
+  return wrap;
+}
+
+// ───────────── Deslizar para borrar · mantener pulsado para el menú ─────────────
+const OPEN_X = -96;
+let openRow = null;
+function closeSwipe() {
+  if (!openRow) return;
+  const r = openRow; openRow = null;
+  r.style.transition = ''; r.style.transform = '';
+  r.parentElement && r.parentElement.classList.remove('is-open');
+}
+const swallowClick = () => {
+  const block = (e) => { e.stopPropagation(); e.preventDefault(); };
+  window.addEventListener('click', block, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener('click', block, { capture: true }), 60);
+};
+
+function swipeable(wrap, row, onDelete, onHold) {
+  let st = null;
+  row.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' || e.target.closest('.check')) return;
+    if (openRow && openRow !== row) closeSwipe();
+    st = { x: e.clientX, y: e.clientY, id: e.pointerId, mode: null, dx: 0, base: openRow === row ? OPEN_X : 0 };
+    st.timer = setTimeout(() => { if (st && !st.mode) { st.mode = 'hold'; haptic(); } }, 520);
+  });
+  row.addEventListener('pointermove', (e) => {
+    if (!st || e.pointerId !== st.id) return;
+    const dx = e.clientX - st.x, dy = e.clientY - st.y;
+    if (!st.mode || st.mode === 'hold') {
+      if (Math.hypot(dx, dy) > 10) clearTimeout(st.timer);
+      if (st.mode === 'hold' && Math.hypot(dx, dy) > 12) { st.mode = 'cancel'; return; }
+      if (!st.mode && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.4 && !document.querySelector('.drag-ghost')) {
+        st.mode = 'swipe';
+        try { row.setPointerCapture(e.pointerId); } catch {}
+        row.style.transition = 'none';
+        wrap.classList.add('is-swiping');
+      } else if (!st.mode && Math.abs(dy) > 10) { st.mode = 'cancel'; }
+    }
+    if (st.mode !== 'swipe') return;
+    let x = Math.min(0, st.base + dx);
+    if (x > 0) x = 0;
+    st.dx = x;
+    row.style.transform = `translateX(${x}px)`;
+    wrap.classList.toggle('is-armed', x < -wrap.clientWidth * 0.55);
+  });
+  const end = (e, cancelled) => {
+    if (!st || (e && e.pointerId !== st.id)) return;
+    clearTimeout(st.timer);
+    const s = st; st = null;
+    wrap.classList.remove('is-swiping', 'is-armed');
+    if (s.mode === 'hold' && !cancelled) { swallowClick(); setTimeout(onHold, 30); return; }
+    if (s.mode !== 'swipe') return;
+    swallowClick();
+    row.style.transition = '';
+    if (!cancelled && s.dx < -wrap.clientWidth * 0.55) {
+      row.style.transform = 'translateX(-110%)';
+      haptic('heavy');
+      openRow = null;
+      setTimeout(async () => { const ok = await onDelete(); if (!ok) { row.style.transform = ''; wrap.classList.remove('is-open'); } }, 180);
+    } else if (!cancelled && s.dx < OPEN_X / 2) {
+      row.style.transform = `translateX(${OPEN_X}px)`;
+      wrap.classList.add('is-open');
+      openRow = row; haptic();
+    } else {
+      row.style.transform = '';
+      wrap.classList.remove('is-open');
+      if (openRow === row) openRow = null;
+    }
+  };
+  row.addEventListener('pointerup', (e) => end(e, false));
+  row.addEventListener('pointercancel', (e) => end(e, true));
+  // Tocar una fila abierta la cierra en vez de abrir el editor.
+  row.addEventListener('click', (e) => { if (openRow === row) { e.stopPropagation(); e.preventDefault(); closeSwipe(); } }, true);
 }
 
 // ───────────── Arrastrar misiones entre días ─────────────

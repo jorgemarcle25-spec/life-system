@@ -234,6 +234,22 @@ export function chipGroup(options, value, onChange, { allowNone = false, classNa
   return wrap;
 }
 
+/** Grupo de chips de selección múltiple (botones conmutables). */
+export function multiChipGroup(options, values, onChange, { className = '' } = {}) {
+  let sel = [...(values || [])];
+  const wrap = h('div', { class: `chips ${className}`, role: 'group' });
+  const paint = () => wrap.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(sel.includes(c.dataset.value))));
+  for (const o of options) {
+    const id = String(o.id);
+    wrap.append(h('button', { type: 'button', class: 'chip', dataset: { value: id }, style: o.color ? { '--chip-color': o.color } : null, onClick: () => {
+      sel = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id];
+      paint(); haptic(); onChange([...sel]);
+    } }, o.icon ? h('span', { class: 'chip-icon' }, o.icon) : null, o.label));
+  }
+  paint();
+  return wrap;
+}
+
 export function download(filename, text, mime = 'application/json') {
   const blob = new Blob([text], { type: mime + ';charset=utf-8' });
   const file = new File([blob], filename, { type: mime });
